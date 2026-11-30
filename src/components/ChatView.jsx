@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "@api";
 import { fmtDateTime } from "../lib/format";
 import { ErrorNote, Loading } from "./ui";
+import { t } from "../lib/i18n";
 
 // One thread between a student and the academy. Used by both the student and admin views.
 export default function ChatView({ studentId, meId, emptyText }) {
@@ -45,7 +46,7 @@ export default function ChatView({ studentId, meId, emptyText }) {
           <div key={m.id} className={`bubble ${m.sender_id === meId ? "mine" : "theirs"}`}>
             <p>{m.body}</p>
             <time>{fmtDateTime(m.created_at)}</time>
-            {m.sender_id === meId && m.read_at && <span className="seen">قُرئت</span>}
+            {m.sender_id === meId && m.read_at && <span className="seen">{t("قُرئت")}</span>}
           </div>
         ))}
         <div ref={endRef} />
@@ -53,12 +54,12 @@ export default function ChatView({ studentId, meId, emptyText }) {
       <ErrorNote error={error} />
       <form className="chat-form" onSubmit={send}>
         <textarea
-          rows={1} value={text} maxLength={2000} placeholder="اكتب رسالة"
-          aria-label="نص الرسالة"
+          rows={1} value={text} maxLength={2000} placeholder={t("اكتب رسالة")}
+          aria-label={t("نص الرسالة")}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) send(e); }}
         />
-        <button className="btn btn-red" disabled={!text.trim() || sending}>إرسال</button>
+        <button className="btn btn-red" disabled={!text.trim() || sending}>{t("إرسال")}</button>
       </form>
     </div>
   );

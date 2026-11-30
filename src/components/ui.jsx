@@ -1,17 +1,18 @@
 import { useEffect, useRef } from "react";
 import { errText } from "../lib/format";
+import { t } from "../lib/i18n";
 
 // Three ring ropes. Used as the brand divider under headers and around the countdown.
 export const Ropes = ({ className = "" }) => (
   <div className={`ropes ${className}`} aria-hidden="true"><i /><i /><i /></div>
 );
 
-export const Loading = () => <div className="loading" role="status">جارٍ التحميل…</div>;
+export const Loading = () => <div className="loading" role="status">{t("جارٍ التحميل…")}</div>;
 
 export const ErrorNote = ({ error, onRetry }) => error ? (
   <div className="note note-error" role="alert">
     <span>{errText(error)}</span>
-    {onRetry && <button className="btn btn-ghost btn-sm" onClick={onRetry}>إعادة المحاولة</button>}
+    {onRetry && <button className="btn btn-ghost btn-sm" onClick={onRetry}>{t("إعادة المحاولة")}</button>}
   </div>
 ) : null;
 
@@ -23,7 +24,7 @@ export const PageTitle = ({ children, action }) => (
   <div className="page-title"><h1>{children}</h1>{action}</div>
 );
 
-export const Badge = ({ n }) => (n > 0 ? <span className="badge" aria-label={`${n} غير مقروءة`}>{n > 99 ? "99+" : n}</span> : null);
+export const Badge = ({ n }) => (n > 0 ? <span className="badge" aria-label={t("{n} غير مقروءة", { n })}>{n > 99 ? "99+" : n}</span> : null);
 
 export function Modal({ title, onClose, children }) {
   const ref = useRef(null);
@@ -46,7 +47,7 @@ export function Modal({ title, onClose, children }) {
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <div className="modal-head">
           <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="إغلاق">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label={t("إغلاق")}>✕</button>
         </div>
         {children}
       </div>

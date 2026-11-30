@@ -3,6 +3,7 @@ import * as api from "@api";
 import { useAuth, useLoad } from "../../lib/auth";
 import { fmtDateTime } from "../../lib/format";
 import { ErrorNote, Loading, PageTitle } from "../../components/ui";
+import { t } from "../../lib/i18n";
 
 export default function News() {
   const { me, refresh } = useAuth();
@@ -16,11 +17,11 @@ export default function News() {
   if (!data) return <Loading />;
   return (
     <div className="stack">
-      <PageTitle>الإعلانات</PageTitle>
-      {data.length === 0 && <p className="muted">لا توجد إعلانات حتى الآن.</p>}
+      <PageTitle>{t("الإعلانات")}</PageTitle>
+      {data.length === 0 && <p className="muted">{t("لا توجد إعلانات حتى الآن.")}</p>}
       {data.map((a) => (
         <article key={a.id} className="panel news-item">
-          <h3>{a.title}{a.created_at > seenBefore.current && <span className="tag-new">جديد</span>}</h3>
+          <h3>{a.title}{a.created_at > seenBefore.current && <span className="tag-new">{t("جديد")}</span>}</h3>
           <p>{a.body}</p>
           <time className="muted">{fmtDateTime(a.created_at)}</time>
         </article>

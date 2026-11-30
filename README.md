@@ -27,6 +27,14 @@ Backend: Supabase (Postgres, auth, row-level security, realtime, one edge functi
 
 Not included yet: push notifications (students see new messages when they open the app), attendance, online payments.
 
+## Arabic / English
+
+The EN / عربي button at the top of every page switches the whole site, admin included, and flips the layout between right-to-left and left-to-right. The choice is remembered on that device. Arabic is the default.
+
+- English wording lives in `src/lib/i18n-en.js`, keyed by the Arabic text. Edit the English on the right to change a wording.
+- New Arabic text in the code goes through `t("...")`; add its English line to `i18n-en.js` (until then it shows in Arabic).
+- Anything typed into the site (names, class titles, announcements, products, chat) is shown as typed.
+
 ## Access rules
 
 All enforced in the database (`supabase/migrations/0001_schema.sql`), not just hidden in the UI:

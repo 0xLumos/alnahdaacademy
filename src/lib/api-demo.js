@@ -15,9 +15,10 @@ const P = {
   layan: { id: "u-layan", username: "layan", full_name: "ليان محمود", phone: "0798889900", role: "student", active: true },
 };
 const CATS = [
-  { key: "youth", label: "شباب (15 سنة وما فوق)", description: "MMA وكيك بوكسينغ", monthly_price: 250, sort: 1 },
-  { key: "kids", label: "صبيان وأطفال (أقل من 15 سنة)", description: null, monthly_price: 200, sort: 2 },
-  { key: "women", label: "سيدات", description: null, monthly_price: 150, sort: 3 },
+  { key: "mma", label: "MMA شباب (15 سنة وما فوق)", description: null, monthly_price: 250, sessions_per_month: 8, sort: 1 },
+  { key: "kickboxing", label: "كيك بوكسينغ شباب (15 سنة وما فوق)", description: null, monthly_price: 250, sessions_per_month: 8, sort: 2 },
+  { key: "kids", label: "صبيان وأطفال (أقل من 15 سنة)", description: null, monthly_price: 200, sessions_per_month: 8, sort: 3 },
+  { key: "women", label: "سيدات", description: null, monthly_price: 150, sessions_per_month: 12, sort: 4 },
 ];
 const db = {
   categories: CATS,
@@ -37,7 +38,7 @@ const db = {
     { id: id(), category: "water", amount: 90, spent_on: t.slice(0, 8) + "05", note: null, created_at: now() },
     { id: id(), category: "coaches", amount: 3000, spent_on: t.slice(0, 8) + "01", note: "كابتن سامر وكابتن رامي", created_at: now() },
   ],
-  profiles: Object.values(P).map((p) => ({ ...p, category: { ahmad: "youth", sara: "women", omar: "youth", layan: "kids" }[p.username] ?? null, created_at: ago(60 * 24 * 30), announcements_seen_at: ago(60 * 24) })),
+  profiles: Object.values(P).map((p) => ({ ...p, category: { ahmad: "mma", sara: "women", omar: "kickboxing", layan: "kids" }[p.username] ?? null, created_at: ago(60 * 24 * 30), announcements_seen_at: ago(60 * 24) })),
   classes: [
     { id: "c1", title: "MMA شباب", coach_name: "كابتن سامر", location: "الصالة الرئيسية", weekday: 0, start_time: "17:00", end_time: "18:30", active: true },
     { id: "c2", title: "كيك بوكسينغ شباب", coach_name: "كابتن رامي", location: "الصالة الرئيسية", weekday: 1, start_time: "19:00", end_time: "20:30", active: true },

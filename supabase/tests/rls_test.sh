@@ -8,6 +8,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/stub_supabase.sql" >/dev/null
 psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/../migrations/0001_schema.sql" >/dev/null || { echo "MIGRATION FAILED"; exit 1; }
 psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/../migrations/0002_finance_shop.sql" >/dev/null || { echo "MIGRATION 0002 FAILED"; exit 1; }
+psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/../migrations/0003_session_packages.sql" >/dev/null || { echo "MIGRATION 0003 FAILED"; exit 1; }
 
 A=00000000-0000-0000-0000-00000000000a
 S1=00000000-0000-0000-0000-0000000000b1
@@ -92,8 +93,10 @@ psql -qX -v ON_ERROR_STOP=1 -d "$DB" >/dev/null <<SQL
 insert into products(name,price,type,available) values ('قفازات',120,'equipment',true),('مخفي',50,'equipment',false);
 insert into expenses(category,amount,spent_on) values ('rent',2000,'2026-10-01');
 SQL
-check "anon reads prices"                     "3"  "$(q anon 'select count(*) from categories')"
-check "youth monthly price is 250"            "250.00" "$(q anon "select monthly_price from categories where key='youth'")"
+check "anon reads prices"                     "4"  "$(q anon 'select count(*) from categories')"
+check "MMA monthly price is 250"              "250.00" "$(q anon "select monthly_price from categories where key='mma'")"
+check "packages: mma/kickboxing/kids/women"   "mma:8,kickboxing:8,kids:8,women:12" "$(q anon "select string_agg(key||':'||sessions_per_month, ',' order by sort) from categories")"
+check "student cannot change session count"   "0"  "$(q $S1 "with u as (update categories set sessions_per_month=99 returning 1) select count(*) from u")"
 check "anon sees only available products"     "1"  "$(q anon 'select count(*) from products')"
 check "admin sees all products"               "2"  "$(q $A  'select count(*) from products')"
 check "anon cannot change prices"             "*permission denied*" "$(q anon "update categories set monthly_price=1")"
@@ -103,10 +106,10 @@ check "anon cannot read payments"             "*permission denied*" "$(q anon 's
 check "anon cannot read expenses"             "*permission denied*" "$(q anon 'select count(*) from expenses')"
 check "student cannot read expenses"          "0"  "$(q $S1 'select count(*) from expenses')"
 check "student cannot add payment"            "*row-level security*" "$(q $S1 "insert into payments(student_id,kind,amount) values ('$S1','subscription',250)")"
-check "student cannot call record_subscription" "*forbidden*" "$(q $S1 "select record_subscription('$S1','youth','شهري','2026-11-01','2026-11-30',0,null)")"
-q $A "select record_subscription('$S2','youth','شهري','2026-11-01','2026-11-30',250,null)" >/dev/null
+check "student cannot call record_subscription" "*forbidden*" "$(q $S1 "select record_subscription('$S1','mma','شهري','2026-11-01','2026-11-30',0,null)")"
+q $A "select record_subscription('$S2','mma','شهري','2026-11-01','2026-11-30',250,null)" >/dev/null
 check "record_subscription writes payment"    "250.00" "$(q $A "select amount from payments where student_id='$S2' and kind='subscription'")"
-check "subscription carries category"         "youth" "$(q $A "select category from subscriptions where student_id='$S2' and start_date='2026-11-01'")"
+check "subscription carries category"         "mma" "$(q $A "select category from subscriptions where student_id='$S2' and start_date='2026-11-01'")"
 check "student cannot read own payments"      "0"  "$(q $S2 'select count(*) from payments')"
 q $A "delete from subscriptions where student_id='$S2' and start_date='2026-11-01'" >/dev/null
 check "deleting subscription removes payment" "0"  "$(q $A "select count(*) from payments where student_id='$S2'")"

@@ -4,6 +4,7 @@ import { confirmAction } from "../../lib/config";
 import { useLoad } from "../../lib/auth";
 import { WEEKDAYS, errText, fmtDateTime, time12 } from "../../lib/format";
 import { ErrorNote, Field, Loading, PageTitle } from "../../components/ui";
+import { t } from "../../lib/i18n";
 
 export default function AdminNews() {
   const { data, error, reload } = useLoad(async () => {
@@ -18,7 +19,7 @@ export default function AdminNews() {
   if (!data) return <Loading />;
   const classLabel = (id) => {
     const c = data.classes.find((x) => x.id === id);
-    return c ? `${c.title}، ${WEEKDAYS[c.weekday]} ${time12(c.start_time)}` : "حصة محذوفة";
+    return c ? `${c.title}${t("، ")}${WEEKDAYS[c.weekday]} ${time12(c.start_time)}` : t("حصة محذوفة");
   };
 
   async function submit(e) {
@@ -27,7 +28,7 @@ export default function AdminNews() {
     try {
       await api.postAnnouncement(f);
       setF({ title: "", body: "", class_id: "" });
-      setMsg({ ok: true, text: "تم نشر الإعلان." });
+      setMsg({ ok: true, text: t("تم نشر الإعلان.") });
       reload();
     } catch (e2) { setMsg({ ok: false, text: errText(e2) }); }
     finally { setBusy(false); }
@@ -35,20 +36,20 @@ export default function AdminNews() {
 
   return (
     <div className="stack">
-      <PageTitle>الإعلانات</PageTitle>
+      <PageTitle>{t("الإعلانات")}</PageTitle>
       <section className="panel">
-        <h2>إعلان جديد</h2>
+        <h2>{t("إعلان جديد")}</h2>
         <form className="form" onSubmit={submit}>
-          <Field label="إلى">
+          <Field label={t("إلى")}>
             <select value={f.class_id} onChange={(e) => setF({ ...f, class_id: e.target.value })}>
-              <option value="">كل الطلاب</option>
-              {data.classes.map((c) => <option key={c.id} value={c.id}>طلاب حصة: {classLabel(c.id)}</option>)}
+              <option value="">{t("كل الطلاب")}</option>
+              {data.classes.map((c) => <option key={c.id} value={c.id}>{t("طلاب حصة:")} {classLabel(c.id)}</option>)}
             </select>
           </Field>
-          <Field label="العنوان"><input required maxLength={120} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
-          <Field label="النص"><textarea required rows={4} maxLength={4000} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
+          <Field label={t("العنوان")}><input required maxLength={120} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
+          <Field label={t("النص")}><textarea required rows={4} maxLength={4000} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} /></Field>
           {msg && <div className={`note ${msg.ok ? "note-ok" : "note-error"}`} role="status">{msg.text}</div>}
-          <div className="row-end"><button className="btn btn-red" disabled={busy}>نشر الإعلان</button></div>
+          <div className="row-end"><button className="btn btn-red" disabled={busy}>{t("نشر الإعلان")}</button></div>
         </form>
       </section>
 
@@ -57,12 +58,12 @@ export default function AdminNews() {
           <div className="panel-head">
             <h3>{a.title}</h3>
             <button className="btn btn-ghost btn-sm" onClick={async () => {
-              if (!confirmAction("حذف هذا الإعلان؟")) return;
+              if (!confirmAction(t("حذف هذا الإعلان؟"))) return;
               try { await api.deleteAnnouncement(a.id); reload(); } catch (e2) { setMsg({ ok: false, text: errText(e2) }); }
-            }}>حذف</button>
+            }}>{t("حذف")}</button>
           </div>
           <p>{a.body}</p>
-          <p className="muted">{a.class_id ? `إلى طلاب حصة ${classLabel(a.class_id)}` : "إلى كل الطلاب"}، {fmtDateTime(a.created_at)}</p>
+          <p className="muted">{a.class_id ? t("إلى طلاب حصة {name}", { name: classLabel(a.class_id) }) : t("إلى كل الطلاب")}{t("، ")}{fmtDateTime(a.created_at)}</p>
         </article>
       ))}
     </div>

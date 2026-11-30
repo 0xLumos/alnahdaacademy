@@ -3,11 +3,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import * as api from "@api";
 import { confirmAction } from "../../lib/config";
 import { useLoad } from "../../lib/auth";
-import {
-  PAYMENT_KIND, STATUS_LABEL, WEEKDAYS, addDaysISO, currentSubscription, dayWord, daysLeft, errText, fmtDate, money, time12, todayISO,
+import { catName,
+  PAYMENT_KIND, STATUS_LABEL, WEEKDAYS, addDaysISO, currentSubscription, dayWord, daysLeft, errText, fmtDate, money, sessionsWord, time12, todayISO,
 } from "../../lib/format";
 import { ErrorNote, Field, Loading, Modal, PageTitle, genPassword } from "../../components/ui";
 import { PaymentForm } from "../../components/MoneyForms";
+import { t } from "../../lib/i18n";
 
 // Plan presets: name, length in days (end = start + days - 1), and months for the default price.
 const PLANS = [["شهري", 30, 1], ["3 أشهر", 90, 3], ["6 أشهر", 180, 6], ["سنوي", 365, 12]];
@@ -27,7 +28,7 @@ export default function StudentDetail() {
   if (error) return <ErrorNote error={error} onRetry={reload} />;
   if (!data) return <Loading />;
   const { p, subs, classes, enrolled, cats, payments } = data;
-  const catLabel = (k) => cats.find((c) => c.key === k)?.label;
+  const catLabel = (k) => catName(cats.find((c) => c.key === k));
   const paidTotal = payments.reduce((s, x) => s + Number(x.amount), 0);
   const cur = currentSubscription(subs);
 
@@ -38,39 +39,39 @@ export default function StudentDetail() {
 
   return (
     <div className="stack">
-      <Link className="link back" to="/admin/students">الطلاب</Link>
-      <PageTitle action={<Link className="btn btn-ghost" to={`/admin/inbox/${p.id}`}>مراسلة</Link>}>
+      <Link className="link back" to="/admin/students">{t("الطلاب")}</Link>
+      <PageTitle action={<Link className="btn btn-ghost" to={`/admin/inbox/${p.id}`}>{t("مراسلة")}</Link>}>
         {p.full_name}
       </PageTitle>
       {msg && <div className={`note ${msg.ok ? "note-ok" : "note-error"}`} role="status">{msg.text}</div>}
 
       <div className="grid-2">
-        <ProfileCard p={p} cats={cats} onSaved={() => { setMsg({ ok: true, text: "تم حفظ البيانات." }); reload(); }} />
+        <ProfileCard p={p} cats={cats} onSaved={() => { setMsg({ ok: true, text: t("تم حفظ البيانات.") }); reload(); }} />
         <AccountCard p={p} act={act} />
       </div>
 
       <section className="panel">
         <div className="panel-head">
-          <h2>الاشتراكات</h2>
+          <h2>{t("الاشتراكات")}</h2>
           {p.active
             ? <span className={`chip chip-${cur.status}`}>{STATUS_LABEL[cur.status]}
-                {(cur.status === "active" || cur.status === "soon") && `، ${dayWord(daysLeft(cur.sub.end_date))}`}</span>
-            : <span className="chip chip-off">موقوف</span>}
+                {(cur.status === "active" || cur.status === "soon") && `${t("، ")}${dayWord(daysLeft(cur.sub.end_date))}`}</span>
+            : <span className="chip chip-off">{t("موقوف")}</span>}
         </div>
-        <AddSubscription key={subs.length} studentId={p.id} subs={subs} cats={cats} category={p.category} onAdded={() => { setMsg({ ok: true, text: "تمت إضافة الاشتراك." }); reload(); }} />
-        {subs.length === 0 ? <p className="muted">لا توجد اشتراكات مسجلة.</p> : (
+        <AddSubscription key={subs.length} studentId={p.id} subs={subs} cats={cats} category={p.category} onAdded={() => { setMsg({ ok: true, text: t("تمت إضافة الاشتراك.") }); reload(); }} />
+        {subs.length === 0 ? <p className="muted">{t("لا توجد اشتراكات مسجلة.")}</p> : (
           <div className="table-wrap">
             <table className="table table-stack">
-              <thead><tr><th>الخطة</th><th>الفئة</th><th>من</th><th>إلى</th><th>المبلغ</th><th>ملاحظات</th><th /></tr></thead>
+              <thead><tr><th>{t("الخطة")}</th><th>{t("الفئة")}</th><th>{t("من")}</th><th>{t("إلى")}</th><th>{t("المبلغ")}</th><th>{t("ملاحظات")}</th><th /></tr></thead>
               <tbody>
                 {subs.map((s) => (
                   <tr key={s.id}>
-                    <td className="cell-title">{s.plan}</td><td data-label="الفئة">{catLabel(s.category) ?? ""}</td><td data-label="من">{fmtDate(s.start_date)}</td><td data-label="إلى">{fmtDate(s.end_date)}</td>
-                    <td data-label="المبلغ">{s.amount ? money(s.amount) : ""}</td><td data-label="ملاحظات" className="muted">{s.notes}</td>
+                    <td className="cell-title">{t(s.plan)}</td><td data-label={t("الفئة")}>{catLabel(s.category) ?? ""}</td><td data-label={t("من")}>{fmtDate(s.start_date)}</td><td data-label={t("إلى")}>{fmtDate(s.end_date)}</td>
+                    <td data-label={t("المبلغ")}>{s.amount ? money(s.amount) : ""}</td><td data-label={t("ملاحظات")} className="muted">{s.notes}</td>
                     <td className="cell-action">
                       <button className="btn btn-ghost btn-sm" onClick={() => {
-                        if (confirmAction("حذف هذا الاشتراك؟ دفعته المسجلة في المالية تُحذف معه.")) act(() => api.deleteSubscription(s.id), "تم حذف الاشتراك.")();
-                      }}>حذف</button>
+                        if (confirmAction(t("حذف هذا الاشتراك؟ دفعته المسجلة في المالية تُحذف معه."))) act(() => api.deleteSubscription(s.id), t("تم حذف الاشتراك."))();
+                      }}>{t("حذف")}</button>
                     </td>
                   </tr>
                 ))}
@@ -82,15 +83,15 @@ export default function StudentDetail() {
 
       <section className="panel">
         <div className="panel-head">
-          <h2>المدفوعات</h2>
-          <span className="muted">المجموع: <b className="num">{money(paidTotal)}</b></span>
+          <h2>{t("المدفوعات")}</h2>
+          <span className="muted">{t("المجموع:")} <b className="num">{money(paidTotal)}</b></span>
         </div>
-        <button className="btn btn-ghost self-start" onClick={() => setPaying(true)}>تسجيل دفعة (ملابس، منتج، أخرى)</button>
-        {payments.length === 0 ? <p className="muted">لا توجد دفعات مسجلة.</p> : (
+        <button className="btn btn-ghost self-start" onClick={() => setPaying(true)}>{t("تسجيل دفعة (ملابس، منتج، أخرى)")}</button>
+        {payments.length === 0 ? <p className="muted">{t("لا توجد دفعات مسجلة.")}</p> : (
           <ul className="ledger">
             {payments.map((x) => (
               <li key={x.id}>
-                <div><b>{PAYMENT_KIND[x.kind]}</b>{x.note && <span className="muted">{x.note}</span>}<time className="muted">{fmtDate(x.paid_on)}</time></div>
+                <div><b>{PAYMENT_KIND[x.kind]}</b>{x.note && <span className="muted">{t(x.note)}</span>}<time className="muted">{fmtDate(x.paid_on)}</time></div>
                 <b className="num amount-in">+{money(x.amount)}</b>
               </li>
             ))}
@@ -99,21 +100,21 @@ export default function StudentDetail() {
       </section>
       {paying && (
         <PaymentForm preset={{ student_id: p.id, kind: "clothing" }} onClose={() => setPaying(false)}
-          onDone={() => { setPaying(false); setMsg({ ok: true, text: "تم تسجيل الدفعة." }); reload(); }} />
+          onDone={() => { setPaying(false); setMsg({ ok: true, text: t("تم تسجيل الدفعة.") }); reload(); }} />
       )}
 
       <section className="panel">
-        <h2>الحصص المسجّل فيها</h2>
-        {classes.length === 0 && <p className="muted">أضف حصصاً من صفحة الحصص أولاً.</p>}
+        <h2>{t("الحصص المسجّل فيها")}</h2>
+        {classes.length === 0 && <p className="muted">{t("أضف حصصاً من صفحة الحصص أولاً.")}</p>}
         <div className="checks">
           {classes.map((c) => (
             <label key={c.id} className={`check ${c.active ? "" : "is-off"}`}>
               <input type="checkbox" checked={enrolled.has(c.id)}
                 onChange={(e) => act(() => api.setEnrollment(p.id, c.id, e.target.checked),
-                  e.target.checked ? `تم تسجيله في ${c.title}.` : `تم إلغاء تسجيله من ${c.title}.`)()} />
+                  e.target.checked ? t("تم تسجيله في {title}.", { title: c.title }) : t("تم إلغاء تسجيله من {title}.", { title: c.title }))()} />
               <span>
                 <b>{c.title}</b>
-                <small>{WEEKDAYS[c.weekday]}، {time12(c.start_time)}{c.active ? "" : "، متوقفة"}</small>
+                <small>{WEEKDAYS[c.weekday]}{t("،")} {time12(c.start_time)}{c.active ? "" : t("، متوقفة")}</small>
               </span>
             </label>
           ))}
@@ -133,19 +134,19 @@ function ProfileCard({ p, cats, onSaved }) {
   }
   return (
     <section className="panel">
-      <h2>البيانات</h2>
+      <h2>{t("البيانات")}</h2>
       <form className="form" onSubmit={save}>
-        <Field label="الاسم الكامل"><input required minLength={2} value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></Field>
-        <Field label="رقم الهاتف"><input dir="ltr" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-        <Field label="الفئة" hint="تحدد سعر الاشتراك الافتراضي">
+        <Field label={t("الاسم الكامل")}><input required minLength={2} value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} /></Field>
+        <Field label={t("رقم الهاتف")}><input dir="ltr" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+        <Field label={t("الفئة")} hint={t("تحدد سعر الاشتراك الافتراضي")}>
           <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
-            <option value="">لم تُحدَّد</option>
-            {cats.map((c) => <option key={c.key} value={c.key}>{c.label} ({money(c.monthly_price)})</option>)}
+            <option value="">{t("لم تُحدَّد")}</option>
+            {cats.map((c) => <option key={c.key} value={c.key}>{catName(c)} ({c.sessions_per_month ? `${sessionsWord(c.sessions_per_month)}${t("، ")}` : ""}{money(c.monthly_price)})</option>)}
           </select>
         </Field>
-        <Field label="اسم المستخدم"><input dir="ltr" value={p.username} disabled /></Field>
+        <Field label={t("اسم المستخدم")}><input dir="ltr" value={p.username} disabled /></Field>
         {err && <div className="note note-error">{err}</div>}
-        <div className="row-end"><button className="btn btn-ghost">حفظ البيانات</button></div>
+        <div className="row-end"><button className="btn btn-ghost">{t("حفظ البيانات")}</button></div>
       </form>
     </section>
   );
@@ -156,31 +157,31 @@ function AccountCard({ p, act }) {
   const [deleting, setDeleting] = useState(false);
   return (
     <section className="panel">
-      <h2>الحساب</h2>
-      <p className="muted">إذا نسي الطالب كلمة المرور، عيّن له كلمة جديدة وأعطه إياها.</p>
+      <h2>{t("الحساب")}</h2>
+      <p className="muted">{t("إذا نسي الطالب كلمة المرور، عيّن له كلمة جديدة وأعطه إياها.")}</p>
       <div className="row-start">
-        <button className="btn btn-ghost" onClick={() => setNewPw(genPassword())}>تعيين كلمة مرور جديدة</button>
+        <button className="btn btn-ghost" onClick={() => setNewPw(genPassword())}>{t("تعيين كلمة مرور جديدة")}</button>
         {p.active
           ? <button className="btn btn-ghost btn-danger" onClick={() => {
-              if (confirmAction(`إيقاف حساب ${p.full_name}؟ لن يتمكن من الدخول حتى تعيد تفعيله.`)) act(() => api.setActive(p.id, false), "تم إيقاف الحساب.")();
-            }}>إيقاف الحساب</button>
-          : <button className="btn btn-red" onClick={act(() => api.setActive(p.id, true), "تم تفعيل الحساب.")}>تفعيل الحساب</button>}
-        <button className="btn btn-ghost btn-danger" onClick={() => setDeleting(true)}>حذف الطالب</button>
+              if (confirmAction(t("إيقاف حساب {name}؟ لن يتمكن من الدخول حتى تعيد تفعيله.", { name: p.full_name }))) act(() => api.setActive(p.id, false), t("تم إيقاف الحساب."))();
+            }}>{t("إيقاف الحساب")}</button>
+          : <button className="btn btn-red" onClick={act(() => api.setActive(p.id, true), t("تم تفعيل الحساب."))}>{t("تفعيل الحساب")}</button>}
+        <button className="btn btn-ghost btn-danger" onClick={() => setDeleting(true)}>{t("حذف الطالب")}</button>
       </div>
       {deleting && <DeleteStudent p={p} onClose={() => setDeleting(false)} />}
       {newPw !== null && (
-        <Modal title="كلمة مرور جديدة" onClose={() => setNewPw(null)}>
+        <Modal title={t("كلمة مرور جديدة")} onClose={() => setNewPw(null)}>
           <form className="form" onSubmit={async (e) => {
             e.preventDefault();
-            await act(() => api.resetPassword(p.id, newPw), `تم تعيين كلمة المرور الجديدة: ${newPw}`)();
+            await act(() => api.resetPassword(p.id, newPw), t("تم تعيين كلمة المرور الجديدة: {pw}", { pw: newPw }))();
             setNewPw(null);
           }}>
-            <Field label="كلمة المرور" hint="8 أحرف على الأقل">
+            <Field label={t("كلمة المرور")} hint={t("8 أحرف على الأقل")}>
               <input dir="ltr" minLength={8} required value={newPw} onChange={(e) => setNewPw(e.target.value)} />
             </Field>
             <div className="row-end">
-              <button type="button" className="btn btn-ghost" onClick={() => setNewPw(null)}>إلغاء</button>
-              <button className="btn btn-red">حفظ كلمة المرور</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setNewPw(null)}>{t("إلغاء")}</button>
+              <button className="btn btn-red">{t("حفظ كلمة المرور")}</button>
             </div>
           </form>
         </Modal>
@@ -202,18 +203,18 @@ function DeleteStudent({ p, onClose }) {
     catch (e2) { setErr(errText(e2)); setBusy(false); }
   }
   return (
-    <Modal title={`حذف ${p.full_name}`} onClose={onClose}>
+    <Modal title={t("حذف {name}", { name: p.full_name })} onClose={onClose}>
       <form className="form" onSubmit={submit}>
-        <p>سيُحذف الحساب نهائياً مع الاشتراكات والحصص والمحادثة، ولا يمكن التراجع.</p>
-        <p className="muted">المدفوعات السابقة تبقى في المالية باسم الطالب. إذا كان الطالب سيعود لاحقاً، استخدم "إيقاف الحساب" بدلاً من الحذف.</p>
-        <Field label={`للتأكيد اكتب اسم المستخدم: ${p.username}`}>
+        <p>{t("سيُحذف الحساب نهائياً مع الاشتراكات والحصص والمحادثة، ولا يمكن التراجع.")}</p>
+        <p className="muted">{t("المدفوعات السابقة تبقى في المالية باسم الطالب. إذا كان الطالب سيعود لاحقاً، استخدم «إيقاف الحساب» بدلاً من الحذف.")}</p>
+        <Field label={t("للتأكيد اكتب اسم المستخدم: {username}", { username: p.username })}>
           <input dir="ltr" autoCapitalize="none" spellCheck="false" value={typed} onChange={(e) => setTyped(e.target.value)} />
         </Field>
         {err && <div className="note note-error" role="alert">{err}</div>}
         <div className="row-end">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>إلغاء</button>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>{t("إلغاء")}</button>
           <button className="btn btn-red" disabled={busy || typed.trim().toLowerCase() !== p.username}>
-            {busy ? "جارٍ الحذف…" : "حذف الطالب نهائياً"}
+            {busy ? t("جارٍ الحذف…") : t("حذف الطالب نهائياً")}
           </button>
         </div>
       </form>
@@ -231,8 +232,8 @@ function AddSubscription({ studentId, subs, cats, category, onAdded }) {
     const c = cats.find((x) => x.key === cat); const months = PLANS.find(([n]) => n === plan)?.[2];
     return c && months ? String(c.monthly_price * months) : "";
   };
-  const [f, setF] = useState({ plan: "شهري", category: category ?? "", start_date: defStart, end_date: addDaysISO(defStart, 29),
-    amount: priceFor(category, "شهري"), notes: "" });
+  const [f, setF] = useState({ plan: t("شهري"), category: category ?? "", start_date: defStart, end_date: addDaysISO(defStart, 29),
+    amount: priceFor(category, t("شهري")), notes: "" });
   const [err, setErr] = useState("");
   const [touched, setTouched] = useState(false);
 
@@ -247,7 +248,7 @@ function AddSubscription({ studentId, subs, cats, category, onAdded }) {
 
   async function submit(e) {
     e.preventDefault();
-    if (f.end_date < f.start_date) { setErr("تاريخ الانتهاء قبل تاريخ البداية."); return; }
+    if (f.end_date < f.start_date) { setErr(t("تاريخ الانتهاء قبل تاريخ البداية.")); return; }
     try {
       await api.addSubscription({ student_id: studentId, category: f.category || null, plan: f.plan, start_date: f.start_date, end_date: f.end_date,
         amount: f.amount, notes: f.notes.trim() || null });
@@ -255,36 +256,36 @@ function AddSubscription({ studentId, subs, cats, category, onAdded }) {
     } catch (e2) { setErr(errText(e2)); }
   }
 
-  if (!open) return <button className="btn btn-red self-start" onClick={() => setOpen(true)}>تسجيل اشتراك</button>;
+  if (!open) return <button className="btn btn-red self-start" onClick={() => setOpen(true)}>{t("تسجيل اشتراك")}</button>;
   return (
     <form className="form form-inline" onSubmit={submit}>
-      <Field label="الخطة">
+      <Field label={t("الخطة")}>
         <select value={PLANS.some(([n]) => n === f.plan) ? f.plan : "other"}
           onChange={(e) => (e.target.value === "other" ? setF({ ...f, plan: "" }) : pick(e.target.value))}>
-          {PLANS.map(([n]) => <option key={n}>{n}</option>)}
-          <option value="other">خطة أخرى</option>
+          {PLANS.map(([n]) => <option key={n} value={n}>{t(n)}</option>)}
+          <option value="other">{t("خطة أخرى")}</option>
         </select>
       </Field>
       {!PLANS.some(([n]) => n === f.plan) && (
-        <Field label="اسم الخطة"><input required value={f.plan} onChange={(e) => setF({ ...f, plan: e.target.value })} /></Field>
+        <Field label={t("اسم الخطة")}><input required value={f.plan} onChange={(e) => setF({ ...f, plan: e.target.value })} /></Field>
       )}
-      <Field label="الفئة">
+      <Field label={t("الفئة")}>
         <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value, amount: touched ? f.amount : priceFor(e.target.value, f.plan) })}>
-          <option value="">بدون فئة</option>
-          {cats.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+          <option value="">{t("بدون فئة")}</option>
+          {cats.map((c) => <option key={c.key} value={c.key}>{catName(c)}</option>)}
         </select>
       </Field>
-      <Field label="من"><input type="date" required value={f.start_date} onChange={(e) => setStart(e.target.value)} /></Field>
-      <Field label="إلى"><input type="date" required value={f.end_date} onChange={(e) => setF({ ...f, end_date: e.target.value })} /></Field>
-      <Field label="المبلغ المدفوع نقداً (₪)" hint="يُسجَّل في المالية تلقائياً">
+      <Field label={t("من")}><input type="date" required value={f.start_date} onChange={(e) => setStart(e.target.value)} /></Field>
+      <Field label={t("إلى")}><input type="date" required value={f.end_date} onChange={(e) => setF({ ...f, end_date: e.target.value })} /></Field>
+      <Field label={t("المبلغ المدفوع نقداً (₪)")} hint={t("يُسجَّل في المالية تلقائياً")}>
         <input type="number" min="0" step="0.5" inputMode="decimal" dir="ltr" value={f.amount}
           onChange={(e) => { setTouched(true); setF({ ...f, amount: e.target.value }); }} />
       </Field>
-      <Field label="ملاحظات"><input maxLength={500} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
+      <Field label={t("ملاحظات")}><input maxLength={500} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
       {err && <div className="note note-error">{err}</div>}
       <div className="row-end">
-        <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>إلغاء</button>
-        <button className="btn btn-red">حفظ الاشتراك</button>
+        <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>{t("إلغاء")}</button>
+        <button className="btn btn-red">{t("حفظ الاشتراك")}</button>
       </div>
     </form>
   );

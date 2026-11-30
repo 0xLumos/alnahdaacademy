@@ -1,18 +1,31 @@
+import { isEn, t } from "./i18n";
+
+// Wraps a list or label map so every read returns the text in the current language.
+// Lets pages keep writing WEEKDAYS[d] or Object.entries(PAYMENT_KIND) unchanged.
+const localized = (target) => new Proxy(target, {
+  get: (obj, k) => (typeof obj[k] === "string" ? t(obj[k]) : obj[k]),
+  getOwnPropertyDescriptor: (obj, k) => {
+    const d = Reflect.getOwnPropertyDescriptor(obj, k);
+    return d && typeof d.value === "string" ? { ...d, value: t(d.value) } : d;
+  },
+});
+
 // Weekday 0 = Sunday, matching Postgres classes.weekday and JS Date.getDay().
-export const WEEKDAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+export const WEEKDAYS = localized(["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]);
 
 export const time12 = (t) => {
   if (!t) return "";
   const [h, m] = t.split(":").map(Number);
-  const suffix = h < 12 ? "ص" : "م";
+  const suffix = isEn() ? (h < 12 ? "AM" : "PM") : (h < 12 ? "ص" : "م");
   const hh = h % 12 === 0 ? 12 : h % 12;
   return `${hh}:${String(m).padStart(2, "0")} ${suffix}`;
 };
 
-const dateFmt = new Intl.DateTimeFormat("ar", { day: "numeric", month: "long", year: "numeric" });
-const dateTimeFmt = new Intl.DateTimeFormat("ar", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-export const fmtDate = (d) => (d ? dateFmt.format(new Date(d)) : "");
-export const fmtDateTime = (d) => (d ? dateTimeFmt.format(new Date(d)) : "");
+// Date formats follow the current language (Arabic, or British-style English: 30 November 2026).
+const locale = () => (isEn() ? "en-GB" : "ar");
+const fmt = (opts) => (d) => (d ? new Intl.DateTimeFormat(locale(), opts).format(new Date(d)) : "");
+export const fmtDate = fmt({ day: "numeric", month: "long", year: "numeric" });
+export const fmtDateTime = fmt({ day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export const todayISO = () => {
   const d = new Date();
@@ -44,26 +57,40 @@ export const currentSubscription = (subs) => {
 };
 
 // Arabic counted noun for days: 1 يوم, 2 يومان, 3-10 أيام, 11+ يوماً.
-export const dayWord = (n) => (n === 1 ? "يوم واحد" : n === 2 ? "يومان" : n <= 10 ? `${n} أيام` : `${n} يوماً`);
+export const dayWord = (n) => (isEn() ? `${n} ${n === 1 ? "day" : "days"}`
+  : n === 1 ? "يوم واحد" : n === 2 ? "يومان" : n <= 10 ? `${n} أيام` : `${n} يوماً`);
 
-export const STATUS_LABEL = {
+// Arabic counted noun for sessions: 1 حصة واحدة, 2 حصتان, 3-10 حصص, 11+ حصة.
+export const sessionsWord = (n) => (isEn() ? `${n} ${n === 1 ? "session" : "sessions"}`
+  : n === 1 ? "حصة واحدة" : n === 2 ? "حصتان" : n <= 10 ? `${n} حصص` : `${n} حصة`);
+export const studentsWord = (n) => (isEn() ? `${n} ${n === 1 ? "student" : "students"}`
+  : `${n} ${n === 1 ? "طالب" : n === 2 ? "طالبان" : n <= 10 ? "طلاب" : "طالباً"}`);
+export const ABSENCE_RULE = "الاشتراك صالح لمدة شهر، والحصة التي يتم الغياب عنها تُحتسب من الباقة.";
+
+export const STATUS_LABEL = localized({
   active: "فعّال", soon: "ينتهي قريباً", upcoming: "يبدأ قريباً", expired: "منتهي", none: "لا يوجد اشتراك",
-};
+});
 
 // Shekels, whole numbers without decimals, halves shown as .5
 export const money = (n) => `${Number(n || 0).toLocaleString("en", { maximumFractionDigits: 2 })} ₪`;
-export const PAYMENT_KIND = { subscription: "اشتراك", clothing: "ملابس (بكجات)", product: "معدات ومنتجات", other: "أخرى" };
-export const EXPENSE_CATEGORY = {
+export const PAYMENT_KIND = localized({ subscription: "اشتراك", clothing: "ملابس (بكجات)", product: "معدات ومنتجات", other: "أخرى" });
+export const EXPENSE_CATEGORY = localized({
   rent: "إيجار", electricity: "كهرباء", water: "مياه", staff: "رواتب موظفين", coaches: "رواتب مدربين", equipment: "معدات وصيانة", other: "أخرى",
+});
+
+// Package names are stored in Arabic in the database; English names are looked up by the package key.
+const CATEGORY_EN = {
+  mma: "MMA, youth (15 and over)", kickboxing: "Kickboxing, youth (15 and over)",
+  kids: "Boys and children (under 15)", women: "Ladies", youth: "Youth (15 and over)",
 };
+export const catName = (c) => (c ? (isEn() ? CATEGORY_EN[c.key] ?? c.label : c.label) : "");
 // First and last day of a "YYYY-MM" month, as ISO dates.
 export const monthRange = (ym) => {
   const [y, m] = ym.split("-").map(Number);
   const last = new Date(y, m, 0).getDate();
   return [`${ym}-01`, `${ym}-${String(last).padStart(2, "0")}`];
 };
-const monthFmt = new Intl.DateTimeFormat("ar", { month: "long", year: "numeric" });
-export const fmtMonth = (ym) => monthFmt.format(new Date(ym + "-01T00:00:00"));
+export const fmtMonth = (ym) => fmt({ month: "long", year: "numeric" })(ym + "-01T00:00:00");
 
 export const ERRORS = {
   invalid_amount: "أدخل مبلغاً أكبر من صفر.",
@@ -79,8 +106,8 @@ export const ERRORS = {
   unauthorized: "انتهت الجلسة. سجّل الدخول من جديد.",
   server_misconfigured: "إعدادات الخادم غير مكتملة. تواصل مع المسؤول التقني.",
 };
-// Known codes get an Arabic sentence; the technical detail (if any) is appended so problems can be diagnosed.
+// Known codes get a sentence in the current language; the technical detail (if any) is appended so problems can be diagnosed.
 export const errText = (e) => {
-  const base = ERRORS[e?.message] ?? e?.message ?? "حدث خطأ غير متوقع.";
+  const base = ERRORS[e?.message] ? t(ERRORS[e.message]) : e?.message ?? t("حدث خطأ غير متوقع.");
   return e?.detail ? `${base} (${e.detail})` : base;
 };

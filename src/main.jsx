@@ -24,6 +24,7 @@ import Inbox from "./pages/admin/Inbox";
 import Thread from "./pages/admin/Thread";
 import { DEMO } from "./lib/config";
 import "./styles.css";
+import { LangProvider, t } from "./lib/i18n";
 
 // The demo runs from a single file or an embedded preview, so it keeps routes in memory.
 const Router = DEMO ? MemoryRouter : BrowserRouter;
@@ -44,15 +45,15 @@ function Portal() {
   if (loading) return <div className="splash"><Loading /></div>;
   if (error) return (
     <div className="splash">
-      <p>تعذّر الاتصال بالخادم. تحقق من الإنترنت ثم أعد تحميل الصفحة.</p>
-      <button className="btn btn-ghost" onClick={() => location.reload()}>إعادة التحميل</button>
+      <p>{t("تعذّر الاتصال بالخادم. تحقق من الإنترنت ثم أعد تحميل الصفحة.")}</p>
+      <button className="btn btn-ghost" onClick={() => location.reload()}>{t("إعادة التحميل")}</button>
     </div>
   );
   if (!me) return <Login />;
   if (!me.active) return (
     <div className="splash">
-      <p>هذا الحساب موقوف. راجع إدارة الأكاديمية.</p>
-      <button className="btn btn-ghost" onClick={() => api.signOut()}>تسجيل الخروج</button>
+      <p>{t("هذا الحساب موقوف. راجع إدارة الأكاديمية.")}</p>
+      <button className="btn btn-ghost" onClick={() => api.signOut()}>{t("تسجيل الخروج")}</button>
     </div>
   );
 
@@ -89,7 +90,7 @@ function Portal() {
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <Router {...(DEMO ? {} : { basename: import.meta.env.BASE_URL.replace(/\/$/, "") || "/" })}>
-      <AuthProvider><App /></AuthProvider>
+      <LangProvider><AuthProvider><App /></AuthProvider></LangProvider>
     </Router>
   </React.StrictMode>
 );

@@ -3,6 +3,7 @@ import * as api from "@api";
 import { useLoad } from "../../lib/auth";
 import { WEEKDAYS, time12 } from "../../lib/format";
 import { ErrorNote, Loading, PageTitle } from "../../components/ui";
+import { t } from "../../lib/i18n";
 
 export default function Schedule() {
   const [onlyMine, setOnlyMine] = useState(true);
@@ -20,26 +21,26 @@ export default function Schedule() {
 
   return (
     <div className="stack">
-      <PageTitle>الجدول الأسبوعي</PageTitle>
-      <div className="seg" role="group" aria-label="عرض">
-        <button aria-pressed={onlyMine} onClick={() => setOnlyMine(true)}>حصصي</button>
-        <button aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)}>كل الحصص</button>
+      <PageTitle>{t("الجدول الأسبوعي")}</PageTitle>
+      <div className="seg" role="group" aria-label={t("عرض")}>
+        <button aria-pressed={onlyMine} onClick={() => setOnlyMine(true)}>{t("حصصي")}</button>
+        <button aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)}>{t("كل الحصص")}</button>
       </div>
-      {shown.length === 0 && <p className="muted">{onlyMine ? "لست مسجلاً في أي حصة بعد." : "لا توجد حصص."}</p>}
+      {shown.length === 0 && <p className="muted">{onlyMine ? t("لست مسجلاً في أي حصة بعد.") : t("لا توجد حصص.")}</p>}
       {order.map((d) => {
         const list = shown.filter((c) => c.weekday === d);
         if (!list.length) return null;
         return (
           <section key={d} className="day">
-            <h2>{WEEKDAYS[d]}{d === today && <span className="tag-today">اليوم</span>}</h2>
+            <h2>{WEEKDAYS[d]}{d === today && <span className="tag-today">{t("اليوم")}</span>}</h2>
             {list.map((c) => (
               <div key={c.id} className={`slot ${data.mine.has(c.id) ? "slot-mine" : ""}`}>
                 <div className="slot-time">{time12(c.start_time)}<span>{time12(c.end_time)}</span></div>
                 <div>
                   <p className="slot-title">{c.title}</p>
-                  <p className="muted">{[c.coach_name, c.location].filter(Boolean).join("، ")}</p>
+                  <p className="muted">{[c.coach_name, c.location].filter(Boolean).join(t("، "))}</p>
                 </div>
-                {!onlyMine && data.mine.has(c.id) && <span className="tag-mine">مسجّل</span>}
+                {!onlyMine && data.mine.has(c.id) && <span className="tag-mine">{t("مسجّل")}</span>}
               </div>
             ))}
           </section>
