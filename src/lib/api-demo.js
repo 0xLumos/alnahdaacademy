@@ -20,6 +20,7 @@ const CATS = [
   { key: "kids", label: "صبيان وأطفال (أقل من 15 سنة)", description: null, monthly_price: 200, sessions_per_month: 8, sort: 3 },
   { key: "women", label: "سيدات", description: null, monthly_price: 150, sessions_per_month: 12, sort: 4 },
 ];
+let receiptNo = 0;
 const db = {
   categories: CATS,
   // Sample products for the demo only. The real shop starts empty.
@@ -153,7 +154,7 @@ export async function addSubscription(s) {
   need(isAdmin());
   const sid = id(); const amount = s.amount === "" || s.amount == null ? null : Number(s.amount);
   db.subscriptions.push({ ...s, id: sid, amount, sessions_total: allowance(s.student_id, s.category, s.start_date, s.end_date), created_at: now() });
-  if (amount > 0) db.payments.push({ id: id(), student_id: s.student_id, kind: "subscription", amount, paid_on: todayISO(), subscription_id: sid, note: s.plan, created_at: now() });
+  if (amount > 0) db.payments.push({ id: id(), receipt_no: ++receiptNo, student_id: s.student_id, kind: "subscription", amount, paid_on: todayISO(), subscription_id: sid, note: s.plan, created_at: now() });
   return wait(sid);
 }
 export async function deleteSubscription(sid) { need(isAdmin()); db.subscriptions = db.subscriptions.filter((s) => s.id !== sid); db.payments = db.payments.filter((p) => p.subscription_id !== sid); return wait(null); }
@@ -196,10 +197,10 @@ db.subscriptions.forEach((x) => {
   x.category = cat;
   if (cat) x.amount = CATS.find((c) => c.key === cat).monthly_price * (x.plan === "3 أشهر" ? 3 : 1);
   x.sessions_total = allowance(x.student_id, cat, x.start_date, x.end_date);
-  if (x.amount) db.payments.push({ id: id(), student_id: x.student_id, kind: "subscription", amount: x.amount, paid_on: x.start_date, subscription_id: x.id, note: x.plan, created_at: now() });
+  if (x.amount) db.payments.push({ id: id(), receipt_no: ++receiptNo, student_id: x.student_id, kind: "subscription", amount: x.amount, paid_on: x.start_date, subscription_id: x.id, note: x.plan, created_at: now() });
 });
-db.payments.push({ id: id(), student_id: "u-ahmad", kind: "clothing", amount: 90, paid_on: t, product_id: "p5", quantity: 1, note: null, created_at: now() });
-db.payments.push({ id: id(), student_id: null, payer_name: "زائر", kind: "product", amount: 25, paid_on: t, product_id: "p2", quantity: 1, note: null, created_at: now() });
+db.payments.push({ id: id(), receipt_no: ++receiptNo, student_id: "u-ahmad", kind: "clothing", amount: 90, paid_on: t, product_id: "p5", quantity: 1, note: null, created_at: now() });
+db.payments.push({ id: id(), receipt_no: ++receiptNo, student_id: null, payer_name: "زائر", kind: "product", amount: 25, paid_on: t, product_id: "p2", quantity: 1, note: null, created_at: now() });
 
 export const listCategories = () => wait([...db.categories].sort((a, b) => a.sort - b.sort));
 export async function updateCategory(key, patch) { need(isAdmin()); Object.assign(db.categories.find((c) => c.key === key), patch); return wait(null); }
@@ -219,9 +220,10 @@ const inRange = (d, from, to) => d >= from && d <= to;
 const desc = (k) => (a, b) => b[k].localeCompare(a[k]) || b.created_at.localeCompare(a.created_at);
 export async function listPayments(from, to) { need(isAdmin()); return wait(db.payments.filter((p) => inRange(p.paid_on, from, to)).sort(desc("paid_on"))); }
 export async function studentPayments(sid) { need(isAdmin()); return wait(db.payments.filter((p) => p.student_id === sid).sort(desc("paid_on"))); }
+export const myPayments = () => wait(db.payments.filter((p) => p.student_id === me.id).sort(desc("paid_on")));
 export async function addPayment(p) {
   need(isAdmin()); need(Number(p.amount) > 0, "invalid_amount");
-  db.payments.push({ id: id(), student_id: p.student_id || null, payer_name: p.payer_name || null, kind: p.kind, amount: Number(p.amount),
+  db.payments.push({ id: id(), receipt_no: ++receiptNo, student_id: p.student_id || null, payer_name: p.payer_name || null, kind: p.kind, amount: Number(p.amount),
     paid_on: p.paid_on, product_id: p.product_id || null, quantity: p.quantity ? Number(p.quantity) : null, note: p.note || null, created_at: now() });
   return wait(null);
 }

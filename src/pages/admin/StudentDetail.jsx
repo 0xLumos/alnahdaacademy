@@ -8,6 +8,7 @@ import { sessionProgress, catName,
 } from "../../lib/format";
 import { ErrorNote, Field, Loading, Modal, PageTitle, genPassword } from "../../components/ui";
 import { PaymentForm } from "../../components/MoneyForms";
+import ReceiptModal from "../../components/Receipt";
 import { t } from "../../lib/i18n";
 
 // Plan presets: name, length in days (end = start + days - 1), and months for the default price.
@@ -19,14 +20,15 @@ const PLANS = [["شهري", 28, 1], ["3 أشهر", 84, 3], ["6 أشهر", 168, 6
 export default function StudentDetail() {
   const { id } = useParams();
   const { data, error, reload } = useLoad(async () => {
-    const [p, subs, classes, enrolled, cats, payments] = await Promise.all([
+    const [p, subs, classes, enrolled, cats, payments, products] = await Promise.all([
       api.getProfile(id), api.studentSubscriptions(id), api.listClasses(), api.studentEnrolledClassIds(id),
-      api.listCategories(), api.studentPayments(id),
+      api.listCategories(), api.studentPayments(id), api.listProducts(),
     ]);
-    return { p, subs, classes, enrolled: new Set(enrolled), cats, payments };
+    return { p, subs, classes, enrolled: new Set(enrolled), cats, payments, products };
   }, [id]);
   const [msg, setMsg] = useState(null);
   const [paying, setPaying] = useState(false);
+  const [receipt, setReceipt] = useState(null);
 
   if (error) return <ErrorNote error={error} onRetry={reload} />;
   if (!data) return <Loading />;
@@ -113,11 +115,16 @@ export default function StudentDetail() {
               <li key={x.id}>
                 <div><b>{PAYMENT_KIND[x.kind]}</b>{x.note && <span className="muted">{t(x.note)}</span>}<time className="muted">{fmtDate(x.paid_on)}</time></div>
                 <b className="num amount-in">+{money(x.amount)}</b>
+                <button className="btn btn-ghost btn-sm" onClick={() => setReceipt(x)}>{t("الإيصال")}</button>
               </li>
             ))}
           </ul>
         )}
       </section>
+      {receipt && (
+        <ReceiptModal payment={receipt} phone={p.phone} onClose={() => setReceipt(null)}
+          ctx={{ studentName: p.full_name, subs, sched, products: data.products, cats }} />
+      )}
       {paying && (
         <PaymentForm preset={{ student_id: p.id, kind: "clothing" }} onClose={() => setPaying(false)}
           onDone={() => { setPaying(false); setMsg({ ok: true, text: t("تم تسجيل الدفعة.") }); reload(); }} />

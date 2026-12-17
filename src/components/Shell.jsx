@@ -41,7 +41,7 @@ export function StudentShell() {
   const { me } = useAuth();
   const unread = useUnread(studentUnread);
   const links = [
-    ["/portal", t("الرئيسية"), "⌂"], ["/portal/schedule", t("الجدول"), "▦"], ["/portal/news", t("الإعلانات"), "✦"], ["/portal/chat", t("المحادثة"), "✉"], ["/portal/shop", t("المتجر"), "◈"],
+    ["/portal", t("الرئيسية"), "⌂"], ["/portal/schedule", t("الجدول"), "▦"], ["/portal/news", t("الإعلانات"), "✦"], ["/portal/chat", t("المحادثة"), "✉"], ["/portal/shop", t("المتجر"), "◈"], ["/portal/receipts", t("الإيصالات"), "▤"],
   ];
   return (
     <div className="shell shell-student">

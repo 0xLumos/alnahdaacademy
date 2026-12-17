@@ -170,6 +170,9 @@ export const listPayments = async (from, to) =>
   unwrap(await sb.from("payments").select("*").gte("paid_on", from).lte("paid_on", to).order("paid_on", { ascending: false }).order("created_at", { ascending: false }));
 export const studentPayments = async (studentId) =>
   unwrap(await sb.from("payments").select("*").eq("student_id", studentId).order("paid_on", { ascending: false }));
+// The signed-in student's own payments (receipts). Row-level security returns no one else's.
+export const myPayments = async () =>
+  unwrap(await sb.from("payments").select("*").eq("student_id", await uid()).order("paid_on", { ascending: false }).order("created_at", { ascending: false }));
 export const addPayment = async (p) => unwrap(await sb.from("payments").insert({
   student_id: p.student_id || null, payer_name: p.payer_name || null, kind: p.kind, amount: Number(p.amount),
   paid_on: p.paid_on, product_id: p.product_id || null, quantity: p.quantity ? Number(p.quantity) : null,

@@ -13,6 +13,7 @@ import Products from "./pages/admin/Products";
 import Backup from "./pages/admin/Backup";
 import Home from "./pages/student/Home";
 import Schedule from "./pages/student/Schedule";
+import Receipts from "./pages/student/Receipts";
 import News from "./pages/student/News";
 import StudentChat from "./pages/student/Chat";
 import Dashboard from "./pages/admin/Dashboard";
@@ -81,6 +82,7 @@ function Portal() {
         <Route path="news" element={<News />} />
         <Route path="chat" element={<StudentChat />} />
         <Route path="shop" element={<PortalShop />} />
+        <Route path="receipts" element={<Receipts />} />
       </Route>
       <Route path="*" element={<Navigate to="/portal" replace />} />
     </Routes>
