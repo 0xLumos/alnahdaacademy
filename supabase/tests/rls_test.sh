@@ -9,6 +9,19 @@ psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/stub_supabase.sql" >/dev/null
 psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/../migrations/0001_schema.sql" >/dev/null || { echo "MIGRATION FAILED"; exit 1; }
 psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/../migrations/0002_finance_shop.sql" >/dev/null || { echo "MIGRATION 0002 FAILED"; exit 1; }
 psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/../migrations/0003_session_packages.sql" >/dev/null || { echo "MIGRATION 0003 FAILED"; exit 1; }
+# One subscription exists before 0004 so the backfill is exercised.
+psql -qX -v ON_ERROR_STOP=1 -d "$DB" >/dev/null <<SQL
+insert into auth.users(id) values ('00000000-0000-0000-0000-0000000000f1');
+insert into profiles(id,username,full_name,category) values ('00000000-0000-0000-0000-0000000000f1','lady','سيدة','women');
+insert into subscriptions(student_id,plan,start_date,end_date) values ('00000000-0000-0000-0000-0000000000f1','شهري','2026-11-01','2026-11-30');
+SQL
+psql -qX -v ON_ERROR_STOP=1 -d "$DB" >/dev/null <<SQL
+insert into classes(title,weekday,start_time,end_time) values
+  ('MMA شباب',0,'17:00','18:00'), ('كيك بوكسينغ شباب',1,'19:00','20:00'), ('سيدات كيك بوكسينغ',2,'18:00','19:00'),
+  ('صبيان وأطفال',5,'10:00','11:00'), ('لياقة عامة',6,'10:00','11:00');
+SQL
+psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/../migrations/0004_session_counting.sql" >/dev/null || { echo "MIGRATION 0004 FAILED"; exit 1; }
+psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/../migrations/0004_session_counting.sql" >/dev/null || { echo "MIGRATION 0004 RE-RUN FAILED"; exit 1; }
 
 A=00000000-0000-0000-0000-00000000000a
 S1=00000000-0000-0000-0000-0000000000b1
@@ -49,12 +62,12 @@ check() { # name expected actual
 check "anon cannot read profiles"            "*permission denied*" "$(q anon 'select count(*) from profiles')"
 check "anon cannot read classes"             "*permission denied*" "$(q anon 'select count(*) from classes')"
 check "student sees only own profile"        "1"  "$(q $S1 'select count(*) from profiles')"
-check "admin sees all profiles"              "4"  "$(q $A  'select count(*) from profiles')"
+check "admin sees all profiles"              "5"  "$(q $A  'select count(*) from profiles')"
 check "student cannot promote self"          "0"  "$(q $S1 "with u as (update profiles set role='admin' where id='$S1' returning 1) select count(*) from u")"
 check "student role unchanged"               "student" "$(q $A "select role from profiles where id='$S1'")"
 check "student cannot insert profile"        "*row-level security*" "$(q $S1 "insert into profiles(id,username,full_name) values ('$S3','x_y','zz')")"
-check "student sees only active classes"     "2"  "$(q $S1 'select count(*) from classes')"
-check "admin sees all classes"               "3"  "$(q $A  'select count(*) from classes')"
+check "student sees only active classes"     "7"  "$(q $S1 'select count(*) from classes')"
+check "admin sees all classes"               "8"  "$(q $A  'select count(*) from classes')"
 check "student cannot create class"          "*row-level security*" "$(q $S1 "insert into classes(title,weekday,start_time,end_time) values ('x',1,'10:00','11:00')")"
 check "student sees own enrollments only"    "1"  "$(q $S1 'select count(*) from enrollments')"
 check "student cannot self-enroll"           "*row-level security*" "$(q $S1 "insert into enrollments values ('$S1','$C2',now())")"
@@ -115,6 +128,28 @@ q $A "delete from subscriptions where student_id='$S2' and start_date='2026-11-0
 check "deleting subscription removes payment" "0"  "$(q $A "select count(*) from payments where student_id='$S2'")"
 check "zero or negative payment rejected"     "*violates check*" "$(q $A "insert into payments(kind,amount) values ('other',0)")"
 check "admin can record expense"              "1"  "$(q $A "with i as (insert into expenses(category,amount) values ('electricity',430.5) returning 1) select count(*) from i")"
+
+# ---- 0004: session allowance ----
+check "backfill: ladies month = 12 sessions"  "12" "$(q $A "select sessions_total from subscriptions where student_id='00000000-0000-0000-0000-0000000000f1'")"
+q $A "update profiles set category='kids' where id='$S2'" >/dev/null
+q $A "select record_subscription('$S2','mma','شهري','2026-12-01','2026-12-30',250,null)" >/dev/null
+check "new MMA month = 8 sessions"            "8"  "$(q $A "select sessions_total from subscriptions where student_id='$S2' and start_date='2026-12-01'")"
+q $A "select record_subscription('$S2','women','3 أشهر','2027-01-01','2027-03-31',450,null)" >/dev/null
+check "ladies 3 months = 36 sessions"         "36" "$(q $A "select sessions_total from subscriptions where student_id='$S2' and start_date='2027-01-01'")"
+q $A "select record_subscription('$S2',null,'شهري','2027-04-01','2027-04-30',200,null)" >/dev/null
+check "no group on subscription: uses student's (kids 8)" "8" "$(q $A "select sessions_total from subscriptions where student_id='$S2' and start_date='2027-04-01'")"
+check "student cannot change own allowance"   "0"  "$(q $S2 "with u as (update subscriptions set sessions_total=99 returning 1) select count(*) from u")"
+check "anon cannot call allowance function"   "*permission denied*" "$(q anon "select subscription_allowance('$S2','mma','2026-12-01','2026-12-30')")"
+
+check "class group guessed: MMA"                "mma"        "$(q $A "select category from classes where title='MMA شباب'")"
+check "class group guessed: kickboxing"         "kickboxing" "$(q $A "select category from classes where title='كيك بوكسينغ شباب'")"
+check "class group guessed: ladies beats kick"  "women"      "$(q $A "select category from classes where title='سيدات كيك بوكسينغ'")"
+check "class group guessed: kids"               "kids"       "$(q $A "select category from classes where title='صبيان وأطفال'")"
+check "unknown class name left without group"   ""           "$(q $A "select coalesce(category,'') from classes where title='لياقة عامة'")"
+check "student reads class group"               "mma"        "$(q $S1 "select category from classes where title='MMA شباب'")"
+check "student cannot change class group"       "0"          "$(q $S1 "with u as (update classes set category='kids' returning 1) select count(*) from u")"
+q $A "update classes set category='mma' where title='لياقة عامة'" >/dev/null
+check "admin sets class group"                  "mma"        "$(q $A "select category from classes where title='لياقة عامة'")"
 
 echo "----"; echo "passed $PASS, failed $FAIL"
 dropdb "$DB"
