@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import logo from "../assets/logo.jpg";
 import { SITE } from "../content";
-import { PAYMENT_KIND, catName, fmtDate, money, sessionProgress } from "../lib/format";
+import { PAYMENT_KIND, catName, fmtDate, money, sessionsWord } from "../lib/format";
 import { getLang, t } from "../lib/i18n";
 import { Modal } from "./ui";
 
@@ -30,9 +30,10 @@ export function receiptLines(p, ctx) {
     name: ctx.studentName ?? p.payer_name ?? "",
     kind: PAYMENT_KIND[p.kind],
     detail,
-    // The subscription runs to its end date, or to the day of the last paid session if that is earlier.
+    // The full period as recorded (a 30-day month), with the number of sessions it covers.
     from: sub ? fmtDate(sub.start_date) : null,
-    to: sub ? fmtDate(sessionProgress(sub, ctx.sched)?.lastDate ?? sub.end_date) : null,
+    to: sub ? fmtDate(sub.end_date) : null,
+    sessions: sub?.sessions_total ? sessionsWord(sub.sessions_total) : null,
     amount: money(p.amount),
   };
 }
@@ -44,6 +45,7 @@ const asText = (r) => [
   r.name && `${t("استلمنا من")}: ${r.name}`,
   `${t("مقابل")}: ${[r.kind, r.detail].filter(Boolean).join(t("، "))}`,
   r.from && `${t("مدة الاشتراك")}: ${t("من {from} إلى {to}", { from: r.from, to: r.to })}`,
+  r.sessions && `${t("عدد الحصص")}: ${t("{n} خلال هذه المدة", { n: r.sessions })}`,
   `${t("المبلغ المدفوع نقداً")}: ${r.amount}`,
 ].filter(Boolean).join("\n");
 
@@ -67,6 +69,7 @@ function Sheet({ r }) {
         {r.name && <div><dt>{t("استلمنا من")}</dt><dd>{r.name}</dd></div>}
         <div><dt>{t("مقابل")}</dt><dd>{r.kind}{r.detail && <small>{r.detail}</small>}</dd></div>
         {r.from && <div><dt>{t("مدة الاشتراك")}</dt><dd>{t("من {from} إلى {to}", { from: r.from, to: r.to })}</dd></div>}
+        {r.sessions && <div><dt>{t("عدد الحصص")}</dt><dd>{t("{n} خلال هذه المدة", { n: r.sessions })}</dd></div>}
       </dl>
       <div className="receipt-total"><span>{t("المبلغ المدفوع نقداً")}</span><b className="num">{r.amount}</b></div>
       <p className="receipt-foot">{t("شكراً لكم. يُحتفظ بهذا الإيصال كإثبات للدفع.")}</p>

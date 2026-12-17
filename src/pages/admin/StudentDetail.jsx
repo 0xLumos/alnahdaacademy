@@ -12,10 +12,10 @@ import ReceiptModal from "../../components/Receipt";
 import { t } from "../../lib/i18n";
 
 // Plan presets: name, length in days (end = start + days - 1), and months for the default price.
-// [name, days, months]. A month is exactly 4 weeks (28 days, both ends included), so every weekday
-// falls in it 4 times and never 5: a Saturday start ends on a Friday. One day more would let a
-// twice-a-week student reach a 9th class.
-const PLANS = [["شهري", 28, 1], ["3 أشهر", 84, 3], ["6 أشهر", 168, 6], ["سنوي", 365, 12]];
+// [name, days, months]. A month is shown as 30 days (17 Dec to 15 Jan). The dates are only the
+// period the sessions may be used in: the session count (8, or 12 for ladies) is what ends the
+// subscription, so a 9th class is never included even when the dates would fit one.
+const PLANS = [["شهري", 30, 1], ["3 أشهر", 90, 3], ["6 أشهر", 180, 6], ["سنوي", 365, 12]];
 
 export default function StudentDetail() {
   const { id } = useParams();
@@ -65,7 +65,7 @@ export default function StudentDetail() {
           {p.active
             ? <span className={`chip chip-${cur.status}`}>{STATUS_LABEL[cur.status]}
                 {cur.progress && (running || cur.status === "used") && `${t("، ")}${t("{used} من {total} حصة", { used: cur.progress.used, total: cur.progress.total })}`}
-                {running && `${t("، ")}${dayWord(daysLeft(cur.endsOn))}`}</span>
+                {running && `${t("، ")}${dayWord(daysLeft(cur.sub.end_date))}`}</span>
             : <span className="chip chip-off">{t("موقوف")}</span>}
         </div>
         {cur.status === "used" && (
@@ -88,7 +88,7 @@ export default function StudentDetail() {
               <tbody>
                 {subs.map((s) => (
                   <tr key={s.id}>
-                    <td className="cell-title">{t(s.plan)}</td><td data-label={t("الفئة")}>{catLabel(s.category) ?? ""}</td><td data-label={t("من")}>{fmtDate(s.start_date)}</td><td data-label={t("إلى")}>{fmtDate(sessionProgress(s, sched)?.lastDate ?? s.end_date)}</td><td data-label={t("الحصص")} className="num">{subSessions(s, sched)}</td>
+                    <td className="cell-title">{t(s.plan)}</td><td data-label={t("الفئة")}>{catLabel(s.category) ?? ""}</td><td data-label={t("من")}>{fmtDate(s.start_date)}</td><td data-label={t("إلى")}>{fmtDate(s.end_date)}</td><td data-label={t("الحصص")} className="num">{subSessions(s, sched)}</td>
                     <td data-label={t("المبلغ")}>{s.amount ? money(s.amount) : ""}</td><td data-label={t("ملاحظات")} className="muted">{s.notes}</td>
                     <td className="cell-action">
                       <button className="btn btn-ghost btn-sm" onClick={() => {
@@ -269,7 +269,7 @@ function AddSubscription({ studentId, subs, sched, cats, category, onAdded }) {
     const c = cats.find((x) => x.key === cat); const months = PLANS.find(([n]) => n === plan)?.[2];
     return c && months ? String(c.monthly_price * months) : "";
   };
-  const [f, setF] = useState({ plan: t("شهري"), category: category ?? "", start_date: defStart, end_date: addDaysISO(defStart, 27),
+  const [f, setF] = useState({ plan: t("شهري"), category: category ?? "", start_date: defStart, end_date: addDaysISO(defStart, 29),
     amount: priceFor(category, t("شهري")), notes: "" });
   const [err, setErr] = useState("");
   const [touched, setTouched] = useState(false);

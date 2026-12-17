@@ -32,9 +32,10 @@ export default function Home() {
   if (error) return <ErrorNote error={error} onRetry={reload} />;
   if (!data) return <Loading />;
 
-  // Sessions are counted from the student's classes, or their group's classes; the subscription ends on endsOn.
-  const { sub, status, endsOn } = currentSubscription(data.subs, { own: data.myClasses, all: data.classes, category: me?.category });
-  const days = sub && (status === "active" || status === "soon") ? daysLeft(endsOn) : 0;
+  // Students see the full period of the subscription (its end date), the same as on their receipt.
+  // When the sessions run out first, the status becomes "used" and the page says so.
+  const { sub, status } = currentSubscription(data.subs, { own: data.myClasses, all: data.classes, category: me?.category });
+  const days = sub && (status === "active" || status === "soon") ? daysLeft(sub.end_date) : 0;
   const next = nextClass(data.myClasses);
   const fresh = data.news.filter((a) => a.created_at > me.announcements_seen_at);
 
@@ -48,7 +49,7 @@ export default function Home() {
               <span className="countdown-num">{days}</span>
               <div>
                 <p className="countdown-label">{days === 1 ? t("يوم متبقٍ في اشتراكك") : days === 2 ? t("يومان متبقيان في اشتراكك") : days <= 10 ? t("أيام متبقية في اشتراكك") : t("يوماً متبقياً في اشتراكك")}</p>
-                <p className="muted">{t("{plan}، ينتهي في {date}", { plan: t(sub.plan), date: fmtDate(endsOn) })}</p>
+                <p className="muted">{t("{plan}، ينتهي في {date}", { plan: t(sub.plan), date: fmtDate(sub.end_date) })}</p>
                 {status === "soon" && <p className="warn">{t("جدّد اشتراكك عند الاستقبال قبل انتهائه.")}</p>}
               </div>
             </>
@@ -57,7 +58,8 @@ export default function Home() {
               <p className="countdown-label">{STATUS_LABEL[status]}</p>
               <p className="muted">
                 {status === "upcoming" && t("يبدأ اشتراكك في {date}.", { date: fmtDate(sub.start_date) })}
-                {(status === "expired" || status === "used") && t("انتهى اشتراكك في {date}. جدّده عند الاستقبال.", { date: fmtDate(endsOn) })}
+                {status === "expired" && t("انتهى اشتراكك في {date}. جدّده عند الاستقبال.", { date: fmtDate(sub.end_date) })}
+                {status === "used" && t("استُخدمت كل حصص اشتراكك. جدّده عند الاستقبال.")}
                 {status === "none" && t("سجّل اشتراكك عند الاستقبال في الأكاديمية.")}
               </p>
             </div>

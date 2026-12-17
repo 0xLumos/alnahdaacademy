@@ -44,6 +44,8 @@ export const EN = {
   "فعّال": "Active", "ينتهي قريباً": "Ending soon", "يبدأ قريباً": "Starts soon", "منتهي": "Expired",
   "لا يوجد اشتراك": "No subscription", "انتهت الحصص": "Sessions used up",
   "الحصص": "Sessions",
+  "عدد الحصص": "Sessions", "{n} خلال هذه المدة": "{n} within this period",
+  "استُخدمت كل حصص اشتراكك. جدّده عند الاستقبال.": "All the sessions of your subscription have been used. Renew at the front desk.",
   "الإيصالات": "Receipts", "الإيصال": "Receipt", "إيصال قبض": "Payment receipt",
   "إيصال قبض رقم {no}": "Payment receipt no. {no}", "رقم {no}": "No. {no}",
   "التاريخ": "Date", "استلمنا من": "Received from", "مقابل": "For", "مدة الاشتراك": "Subscription period",
