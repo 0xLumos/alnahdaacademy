@@ -44,16 +44,76 @@ export const daysLeft = (endISO) => {
   return Math.max(0, Math.round((end - today) / 86400000) + 1);
 };
 
-// Current subscription = the one covering today with the latest end date; else the most recent one.
-export const currentSubscription = (subs) => {
+// Which weekly classes count against a subscription. A schedule is { own, all, category }:
+//  - own: the classes the student is enrolled in. When there is at least one active one, those count.
+//  - otherwise every active class of the subscription's group counts (all = every class,
+//    category = the student's group, used when the subscription itself has none).
+// So sessions are deducted whether or not the student was enrolled in classes by hand.
+export const scheduleOf = (sub, sched) => {
+  const active = (list) => (list ?? []).filter((c) => c.active !== false);
+  const own = active(sched?.own);
+  if (own.length) return own;
+  const cat = sub?.category ?? sched?.category;
+  return cat ? active(sched?.all).filter((c) => c.category === cat) : [];
+};
+
+// Session count of one subscription. Every scheduled class from the start date counts, attended or
+// not. Returns null when it cannot be counted (no allowance stored, or no class to count).
+// lastDate is the day of the final session when the allowance runs out before the end date.
+export const sessionProgress = (sub, sched) => {
+  const total = sub?.sessions_total;
+  const classes = scheduleOf(sub, sched).sort((a, b) => a.start_time.localeCompare(b.start_time));
+  if (!total || !classes.length) return null;
+  const today = todayISO();
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  let used = 0, counted = 0, lastDate = null;
+  for (let iso = sub.start_date; iso <= sub.end_date && counted < total; iso = addDaysISO(iso, 1)) {
+    const wd = new Date(iso + "T00:00:00").getDay();
+    for (const c of classes) {
+      if (c.weekday !== wd || counted >= total) continue;
+      counted++; lastDate = iso;
+      const [h, m] = c.start_time.split(":").map(Number);
+      if (iso < today || (iso === today && h * 60 + m <= nowMin)) used++;
+    }
+  }
+  return { total, used, left: total - used, done: used >= total, lastDate: counted >= total ? lastDate : null };
+};
+
+// Returns a function giving each student's schedule (see scheduleOf).
+export const schedules = (enrollments, classes) => {
+  const byId = new Map(classes.map((c) => [c.id, c]));
+  const own = new Map();
+  for (const e of enrollments) {
+    const c = byId.get(e.class_id);
+    if (c) own.set(e.student_id, [...(own.get(e.student_id) ?? []), c]);
+  }
+  return (student) => ({ own: own.get(student.id) ?? [], all: classes, category: student.category });
+};
+
+// Current subscription = the one covering today that still has sessions left (latest end date first);
+// else an upcoming one; else one whose sessions are used up ("used"); else the most recent past one.
+// `classes` = the student's enrolled classes. endsOn = the day it really ends: the last session's day
+// when the allowance runs out first, otherwise the end date.
+export const currentSubscription = (subs, sched) => {
   const t = todayISO();
+  const withProgress = (sub, status) => {
+    const progress = sessionProgress(sub, sched);
+    return { sub, status, progress, endsOn: progress?.lastDate ?? sub.end_date };
+  };
   const covering = subs.filter((s) => s.start_date <= t && s.end_date >= t)
     .sort((a, b) => b.end_date.localeCompare(a.end_date));
-  if (covering.length) return { sub: covering[0], status: daysLeft(covering[0].end_date) <= 7 ? "soon" : "active" };
+  const live = covering.find((s) => !sessionProgress(s, sched)?.done);
+  if (live) {
+    const r = withProgress(live, "active");
+    if (daysLeft(r.endsOn) <= 7 || (r.progress && r.progress.left <= 2)) r.status = "soon";
+    return r;
+  }
   const upcoming = subs.filter((s) => s.start_date > t).sort((a, b) => a.start_date.localeCompare(b.start_date));
-  if (upcoming.length) return { sub: upcoming[0], status: "upcoming" };
+  if (upcoming.length) return withProgress(upcoming[0], "upcoming");
+  if (covering.length) return withProgress(covering[0], "used");
   const past = [...subs].sort((a, b) => b.end_date.localeCompare(a.end_date));
-  return { sub: past[0] ?? null, status: past.length ? "expired" : "none" };
+  return past.length ? withProgress(past[0], "expired") : { sub: null, status: "none", progress: null, endsOn: null };
 };
 
 // Arabic counted noun for days: 1 يوم, 2 يومان, 3-10 أيام, 11+ يوماً.
@@ -68,7 +128,7 @@ export const studentsWord = (n) => (isEn() ? `${n} ${n === 1 ? "student" : "stud
 export const ABSENCE_RULE = "الاشتراك صالح لمدة شهر، والحصة التي يتم الغياب عنها تُحتسب من الباقة.";
 
 export const STATUS_LABEL = localized({
-  active: "فعّال", soon: "ينتهي قريباً", upcoming: "يبدأ قريباً", expired: "منتهي", none: "لا يوجد اشتراك",
+  active: "فعّال", soon: "ينتهي قريباً", upcoming: "يبدأ قريباً", expired: "منتهي", used: "انتهت الحصص", none: "لا يوجد اشتراك",
 });
 
 // Shekels, whole numbers without decimals, halves shown as .5

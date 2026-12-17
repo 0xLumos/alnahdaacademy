@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import * as api from "@api";
 import { confirmAction } from "../../lib/config";
 import { useLoad } from "../../lib/auth";
-import { catName,
+import { schedules, catName,
   EXPENSE_CATEGORY, PAYMENT_KIND, STATUS_LABEL, currentSubscription, errText, fmtDate, fmtMonth, money, monthRange, todayISO,
 } from "../../lib/format";
 import { ErrorNote, Loading, PageTitle } from "../../components/ui";
@@ -19,11 +19,11 @@ export default function Finance() {
   const [msg, setMsg] = useState(null);
   const { data, error, reload } = useLoad(async () => {
     const [from, to] = monthRange(month);
-    const [payments, expenses, students, subs, cats, products] = await Promise.all([
+    const [payments, expenses, students, subs, cats, products, enrollments, classes] = await Promise.all([
       api.listPayments(from, to), api.listExpenses(from, to), api.listStudents(), api.allSubscriptions(),
-      api.listCategories(), api.listProducts(),
+      api.listCategories(), api.listProducts(), api.allEnrollments(), api.listClasses(),
     ]);
-    return { payments, expenses, students, subs, cats, products };
+    return { payments, expenses, students, subs, cats, products, sched: schedules(enrollments, classes) };
   }, [month]);
 
   if (error) return <ErrorNote error={error} onRetry={reload} />;
@@ -39,7 +39,7 @@ export default function Finance() {
   // Per-person: every active student plus anyone who paid this month.
   const paidBy = groupSum(payments.filter((p) => p.student_id), "student_id");
   const people = students.filter((s) => s.active || paidBy[s.id])
-    .map((s) => ({ ...s, paid: paidBy[s.id] ?? 0, ...currentSubscription(subs.filter((x) => x.student_id === s.id)) }))
+    .map((s) => ({ ...s, paid: paidBy[s.id] ?? 0, ...currentSubscription(subs.filter((x) => x.student_id === s.id), data.sched(s)) }))
     .sort((a, b) => b.paid - a.paid || a.full_name.localeCompare(b.full_name, "ar"));
 
   const del = async (fn, text) => {

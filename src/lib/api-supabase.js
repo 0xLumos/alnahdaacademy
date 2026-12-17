@@ -70,6 +70,7 @@ export const listClasses = async () =>
   unwrap(await sb.from("classes").select("*").order("weekday").order("start_time"));
 export async function saveClass(c) {
   const row = { title: c.title, coach_name: c.coach_name || null, location: c.location || null,
+    category: c.category || null,
     weekday: Number(c.weekday), start_time: c.start_time, end_time: c.end_time, active: c.active ?? true };
   return c.id ? unwrap(await sb.from("classes").update(row).eq("id", c.id))
               : unwrap(await sb.from("classes").insert(row));
@@ -94,6 +95,8 @@ export const mySubscriptions = async () =>
   unwrap(await sb.from("subscriptions").select("*").eq("student_id", await uid()).order("end_date", { ascending: false }));
 export const studentSubscriptions = async (studentId) =>
   unwrap(await sb.from("subscriptions").select("*").eq("student_id", studentId).order("end_date", { ascending: false }));
+// Every enrollment (admin only by RLS); used to count sessions per student.
+export const allEnrollments = async () => fetchAll("enrollments");
 export const allSubscriptions = async () => unwrap(await sb.from("subscriptions").select("*"));
 // Inserts the subscription and, if an amount was paid, its cash payment, in one transaction.
 export const addSubscription = async (s) =>

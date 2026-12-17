@@ -40,12 +40,12 @@ const db = {
   ],
   profiles: Object.values(P).map((p) => ({ ...p, category: { ahmad: "mma", sara: "women", omar: "kickboxing", layan: "kids" }[p.username] ?? null, created_at: ago(60 * 24 * 30), announcements_seen_at: ago(60 * 24) })),
   classes: [
-    { id: "c1", title: "MMA شباب", coach_name: "كابتن سامر", location: "الصالة الرئيسية", weekday: 0, start_time: "17:00", end_time: "18:30", active: true },
-    { id: "c2", title: "كيك بوكسينغ شباب", coach_name: "كابتن رامي", location: "الصالة الرئيسية", weekday: 1, start_time: "19:00", end_time: "20:30", active: true },
-    { id: "c3", title: "سيدات", coach_name: "كابتن رنا", location: "الصالة الرئيسية", weekday: 2, start_time: "18:00", end_time: "19:00", active: true },
-    { id: "c4", title: "MMA شباب", coach_name: "كابتن سامر", location: "الصالة الرئيسية", weekday: 3, start_time: "17:00", end_time: "18:30", active: true },
-    { id: "c5", title: "صبيان وأطفال", coach_name: "كابتن ليث", location: "الصالة الرئيسية", weekday: 5, start_time: "10:00", end_time: "11:00", active: true },
-    { id: "c6", title: "كيك بوكسينغ شباب", coach_name: "كابتن رامي", location: "الصالة الرئيسية", weekday: 6, start_time: "16:00", end_time: "17:30", active: false },
+    { id: "c1", category: "mma", title: "MMA شباب", coach_name: "كابتن سامر", location: "الصالة الرئيسية", weekday: 0, start_time: "17:00", end_time: "18:30", active: true },
+    { id: "c2", category: "kickboxing", title: "كيك بوكسينغ شباب", coach_name: "كابتن رامي", location: "الصالة الرئيسية", weekday: 1, start_time: "19:00", end_time: "20:30", active: true },
+    { id: "c3", category: "women", title: "سيدات", coach_name: "كابتن رنا", location: "الصالة الرئيسية", weekday: 2, start_time: "18:00", end_time: "19:00", active: true },
+    { id: "c4", category: "mma", title: "MMA شباب", coach_name: "كابتن سامر", location: "الصالة الرئيسية", weekday: 3, start_time: "17:00", end_time: "18:30", active: true },
+    { id: "c5", category: "kids", title: "صبيان وأطفال", coach_name: "كابتن ليث", location: "الصالة الرئيسية", weekday: 5, start_time: "10:00", end_time: "11:00", active: true },
+    { id: "c6", category: "kickboxing", title: "كيك بوكسينغ شباب", coach_name: "كابتن رامي", location: "الصالة الرئيسية", weekday: 6, start_time: "16:00", end_time: "17:30", active: false },
   ],
   enrollments: [
     ["u-ahmad", "c1"], ["u-ahmad", "c2"], ["u-ahmad", "c4"], ["u-sara", "c3"], ["u-layan", "c5"], ["u-omar", "c1"],
@@ -122,7 +122,7 @@ const visibleClasses = () => db.classes.filter((c) => isAdmin() || c.active)
 export const listClasses = () => wait(visibleClasses());
 export async function saveClass(c) {
   need(isAdmin());
-  const row = { ...c, weekday: Number(c.weekday), active: c.active ?? true };
+  const row = { ...c, category: c.category || null, weekday: Number(c.weekday), active: c.active ?? true };
   if (c.id) Object.assign(db.classes.find((x) => x.id === c.id), row); else db.classes.push({ ...row, id: id() });
   return wait(null);
 }
@@ -142,10 +142,17 @@ const byEnd = (a, b) => b.end_date.localeCompare(a.end_date);
 export const mySubscriptions = () => wait(db.subscriptions.filter((s) => s.student_id === me.id).sort(byEnd));
 export const studentSubscriptions = (sid) => wait(db.subscriptions.filter((s) => s.student_id === sid).sort(byEnd));
 export const allSubscriptions = () => wait(db.subscriptions);
+export const allEnrollments = () => wait(db.enrollments);
+// Mirrors subscription_allowance() in migration 0004: sessions per month x months (30-day blocks).
+function allowance(studentId, category, start, end) {
+  const c = db.categories.find((x) => x.key === (category ?? db.profiles.find((p) => p.id === studentId)?.category));
+  const days = Math.round((new Date(end) - new Date(start)) / 86400000) + 1;
+  return c?.sessions_per_month ? c.sessions_per_month * Math.max(1, Math.round(days / 30)) : null;
+}
 export async function addSubscription(s) {
   need(isAdmin());
   const sid = id(); const amount = s.amount === "" || s.amount == null ? null : Number(s.amount);
-  db.subscriptions.push({ ...s, id: sid, amount, created_at: now() });
+  db.subscriptions.push({ ...s, id: sid, amount, sessions_total: allowance(s.student_id, s.category, s.start_date, s.end_date), created_at: now() });
   if (amount > 0) db.payments.push({ id: id(), student_id: s.student_id, kind: "subscription", amount, paid_on: todayISO(), subscription_id: sid, note: s.plan, created_at: now() });
   return wait(sid);
 }
@@ -188,6 +195,7 @@ db.subscriptions.forEach((x) => {
   const cat = db.profiles.find((p) => p.id === x.student_id)?.category;
   x.category = cat;
   if (cat) x.amount = CATS.find((c) => c.key === cat).monthly_price * (x.plan === "3 أشهر" ? 3 : 1);
+  x.sessions_total = allowance(x.student_id, cat, x.start_date, x.end_date);
   if (x.amount) db.payments.push({ id: id(), student_id: x.student_id, kind: "subscription", amount: x.amount, paid_on: x.start_date, subscription_id: x.id, note: x.plan, created_at: now() });
 });
 db.payments.push({ id: id(), student_id: "u-ahmad", kind: "clothing", amount: 90, paid_on: t, product_id: "p5", quantity: 1, note: null, created_at: now() });

@@ -2,19 +2,21 @@ import { useState } from "react";
 import * as api from "@api";
 import { confirmAction } from "../../lib/config";
 import { useLoad } from "../../lib/auth";
-import { WEEKDAYS, errText, studentsWord, time12 } from "../../lib/format";
+import { WEEKDAYS, catName, errText, studentsWord, time12 } from "../../lib/format";
 import { ErrorNote, Field, Loading, Modal, PageTitle } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
-const EMPTY = { title: "", coach_name: "", location: "", weekday: new Date().getDay(), start_time: "17:00", end_time: "18:00", active: true };
+const EMPTY = { title: "", coach_name: "", location: "", category: "", weekday: new Date().getDay(), start_time: "17:00", end_time: "18:00", active: true };
 
 export default function Classes() {
   const [editing, setEditing] = useState(null);
   const { data, error, reload } = useLoad(async () => {
-    const classes = await api.listClasses();
+    const [classes, cats] = await Promise.all([api.listClasses(), api.listCategories()]);
     const counts = await Promise.all(classes.map((c) => api.classRoster(c.id).then((r) => r.length)));
-    return classes.map((c, i) => ({ ...c, count: counts[i] }));
+    return { classes: classes.map((c, i) => ({ ...c, count: counts[i] })), cats };
   });
+  const cats = data?.cats ?? [];
+  const groupOf = (c) => catName(cats.find((x) => x.key === c.category));
 
   if (error) return <ErrorNote error={error} onRetry={reload} />;
   if (!data) return <Loading />;
@@ -22,9 +24,9 @@ export default function Classes() {
   return (
     <div className="stack">
       <PageTitle action={<button className="btn btn-red" onClick={() => setEditing(EMPTY)}>{t("إضافة حصة")}</button>}>{t("الحصص")}</PageTitle>
-      {data.length === 0 && <p className="muted">{t("لا توجد حصص. أضف أول حصة في الجدول الأسبوعي.")}</p>}
+      {data.classes.length === 0 && <p className="muted">{t("لا توجد حصص. أضف أول حصة في الجدول الأسبوعي.")}</p>}
       {WEEKDAYS.map((name, d) => {
-        const list = data.filter((c) => c.weekday === d);
+        const list = data.classes.filter((c) => c.weekday === d);
         if (!list.length) return null;
         return (
           <section key={d} className="day">
@@ -33,8 +35,9 @@ export default function Classes() {
               <div key={c.id} className={`slot ${c.active ? "" : "is-off"}`}>
                 <div className="slot-time">{time12(c.start_time)}<span>{time12(c.end_time)}</span></div>
                 <div>
-                  <p className="slot-title">{c.title}{!c.active && <span className="chip chip-off">{t("متوقفة")}</span>}</p>
-                  <p className="muted">{[c.coach_name, c.location, studentsWord(c.count)].filter(Boolean).join(t("، "))}</p>
+                  <p className="slot-title">{c.title}{!c.active && <span className="chip chip-off">{t("متوقفة")}</span>}
+                    {c.active && !c.category && <span className="chip chip-soon">{t("بدون فئة")}</span>}</p>
+                  <p className="muted">{[groupOf(c), c.coach_name, c.location, studentsWord(c.count)].filter(Boolean).join(t("، "))}</p>
                 </div>
                 <button className="btn btn-ghost btn-sm" onClick={() => setEditing(c)}>{t("تعديل")}</button>
               </div>
@@ -42,12 +45,12 @@ export default function Classes() {
           </section>
         );
       })}
-      {editing && <ClassForm initial={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); reload(); }} />}
+      {editing && <ClassForm cats={cats} initial={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); reload(); }} />}
     </div>
   );
 }
 
-function ClassForm({ initial, onClose, onDone }) {
+function ClassForm({ initial, cats, onClose, onDone }) {
   const [f, setF] = useState(initial);
   const [err, setErr] = useState("");
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
@@ -66,6 +69,12 @@ function ClassForm({ initial, onClose, onDone }) {
     <Modal title={f.id ? t("تعديل الحصة") : t("إضافة حصة")} onClose={onClose}>
       <form className="form" onSubmit={submit}>
         <Field label={t("اسم الحصة")}><input required maxLength={80} value={f.title} onChange={set("title")} /></Field>
+        <Field label={t("الفئة")} hint={t("تُخصم حصة من اشتراك كل طالب في هذه الفئة عند كل موعد لهذه الحصة.")}>
+          <select value={f.category ?? ""} onChange={set("category")}>
+            <option value="">{t("بدون فئة")}</option>
+            {cats.map((c) => <option key={c.key} value={c.key}>{catName(c)}</option>)}
+          </select>
+        </Field>
         <Field label={t("المدرب")}><input maxLength={80} value={f.coach_name ?? ""} onChange={set("coach_name")} /></Field>
         <Field label={t("المكان")}><input maxLength={80} value={f.location ?? ""} onChange={set("location")} /></Field>
         <Field label={t("اليوم")}>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import * as api from "@api";
-import { catName,
+import { schedules, catName,
   EXPENSE_CATEGORY, PAYMENT_KIND, STATUS_LABEL, currentSubscription, errText, fmtDate, fmtMonth, money, monthRange, todayISO,
 } from "../../lib/format";
 import { PageTitle } from "../../components/ui";
@@ -119,9 +119,10 @@ function Report({ data, period }) {
   const prodName = (id) => data.products.find((p) => p.id === id)?.name;
   const paidBy = groupSum(payments.filter((p) => p.student_id), "student_id");
   const paidAll = groupSum(data.payments.filter((p) => p.student_id), "student_id");
+  const sched = schedules(data.enrollments, data.classes);
   const students = profiles.filter((p) => p.role === "student")
     .map((s) => ({ ...s, paid: paidBy[s.id] ?? 0, paidAll: paidAll[s.id] ?? 0,
-      ...currentSubscription(data.subscriptions.filter((x) => x.student_id === s.id)) }))
+      ...currentSubscription(data.subscriptions.filter((x) => x.student_id === s.id), sched(s)) }))
     .sort((a, b) => a.full_name.localeCompare(b.full_name, "ar"));
   const label = period === "all" ? t("كل البيانات") : fmtMonth(period);
 
@@ -156,7 +157,7 @@ function Report({ data, period }) {
       <h2>{t("الطلاب (")}{students.length})</h2>
       <table className="pr-table">
         <thead>
-          <tr><th>#</th><th>{t("الاسم")}</th><th>{t("اسم المستخدم")}</th><th>{t("الهاتف")}</th><th>{t("الفئة")}</th><th>{t("الحالة")}</th><th>{t("ينتهي الاشتراك")}</th>
+          <tr><th>#</th><th>{t("الاسم")}</th><th>{t("اسم المستخدم")}</th><th>{t("الهاتف")}</th><th>{t("الفئة")}</th><th>{t("الحالة")}</th><th>{t("الحصص")}</th><th>{t("ينتهي الاشتراك")}</th>
             <th>{t("دفع في الفترة")}</th><th>{t("مجموع ما دفع")}</th></tr>
         </thead>
         <tbody>
@@ -164,7 +165,7 @@ function Report({ data, period }) {
             <tr key={s.id}>
               <td className="num">{i + 1}</td><td>{s.full_name}</td><td dir="ltr">{s.username}</td><td dir="ltr">{s.phone ?? ""}</td>
               <td>{catLabel(s.category)}</td><td>{s.active ? STATUS_LABEL[s.status] : t("موقوف")}</td>
-              <td>{s.sub ? fmtDate(s.sub.end_date) : ""}</td><td className="num">{money(s.paid)}</td><td className="num">{money(s.paidAll)}</td>
+              <td className="num">{s.progress ? `${s.progress.used} / ${s.progress.total}` : ""}</td><td>{s.sub ? fmtDate(s.endsOn) : ""}</td><td className="num">{money(s.paid)}</td><td className="num">{money(s.paidAll)}</td>
             </tr>
           ))}
         </tbody>

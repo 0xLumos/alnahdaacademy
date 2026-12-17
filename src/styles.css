@@ -473,3 +473,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--red); outline: n
 
 /* Header buttons stay on one line. */
 .btn-sm, .lang-toggle { white-space: nowrap; }
+
+/* ---------- session counting ---------- */
+.chip-used { color: #ff8a93; border-color: #5a2228; }
+.status-used .countdown-label { color: #ff8a93; }
+.status-used .ropes i { background: var(--line); box-shadow: none; }
+.note-warn { background: #2e2410; color: var(--amber); border: 1px solid #5a4417; }

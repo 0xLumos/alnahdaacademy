@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import * as api from "@api";
 import { confirmAction } from "../../lib/config";
 import { useLoad } from "../../lib/auth";
-import { catName,
+import { sessionProgress, catName,
   PAYMENT_KIND, STATUS_LABEL, WEEKDAYS, addDaysISO, currentSubscription, dayWord, daysLeft, errText, fmtDate, money, sessionsWord, time12, todayISO,
 } from "../../lib/format";
 import { ErrorNote, Field, Loading, Modal, PageTitle, genPassword } from "../../components/ui";
@@ -30,7 +30,11 @@ export default function StudentDetail() {
   const { p, subs, classes, enrolled, cats, payments } = data;
   const catLabel = (k) => catName(cats.find((c) => c.key === k));
   const paidTotal = payments.reduce((s, x) => s + Number(x.amount), 0);
-  const cur = currentSubscription(subs);
+  const myClasses = classes.filter((c) => enrolled.has(c.id));
+  // Enrolled classes count; with none, every class of the subscription's group counts.
+  const sched = { own: myClasses, all: classes, category: p.category };
+  const cur = currentSubscription(subs, sched);
+  const running = cur.status === "active" || cur.status === "soon";
 
   const act = (fn, ok) => async () => {
     try { await fn(); setMsg({ ok: true, text: ok }); reload(); }
@@ -55,18 +59,31 @@ export default function StudentDetail() {
           <h2>{t("الاشتراكات")}</h2>
           {p.active
             ? <span className={`chip chip-${cur.status}`}>{STATUS_LABEL[cur.status]}
-                {(cur.status === "active" || cur.status === "soon") && `${t("، ")}${dayWord(daysLeft(cur.sub.end_date))}`}</span>
+                {cur.progress && (running || cur.status === "used") && `${t("، ")}${t("{used} من {total} حصة", { used: cur.progress.used, total: cur.progress.total })}`}
+                {running && `${t("، ")}${dayWord(daysLeft(cur.endsOn))}`}</span>
             : <span className="chip chip-off">{t("موقوف")}</span>}
         </div>
-        <AddSubscription key={subs.length} studentId={p.id} subs={subs} cats={cats} category={p.category} onAdded={() => { setMsg({ ok: true, text: t("تمت إضافة الاشتراك.") }); reload(); }} />
+        {cur.status === "used" && (
+          <div className="note note-error" role="status">
+            {t("استنفد الطالب حصص باقته ({total}) في {date}. سجّل اشتراكاً جديداً ليكمل التدريب.", { total: cur.progress.total, date: fmtDate(cur.endsOn) })}
+          </div>
+        )}
+        {running && !cur.progress && (
+          <div className="note note-warn" role="status">
+            {cur.sub.sessions_total
+              ? t("لا يمكن عدّ الحصص: لا توجد حصص في الجدول لفئة هذا الاشتراك. حدّد فئة كل حصة من صفحة الحصص.")
+              : t("لا يمكن عدّ الحصص: حدّد فئة الطالب، ثم سجّل اشتراكه القادم.")}
+          </div>
+        )}
+        <AddSubscription key={subs.length} studentId={p.id} subs={subs} sched={sched} cats={cats} category={p.category} onAdded={() => { setMsg({ ok: true, text: t("تمت إضافة الاشتراك.") }); reload(); }} />
         {subs.length === 0 ? <p className="muted">{t("لا توجد اشتراكات مسجلة.")}</p> : (
           <div className="table-wrap">
             <table className="table table-stack">
-              <thead><tr><th>{t("الخطة")}</th><th>{t("الفئة")}</th><th>{t("من")}</th><th>{t("إلى")}</th><th>{t("المبلغ")}</th><th>{t("ملاحظات")}</th><th /></tr></thead>
+              <thead><tr><th>{t("الخطة")}</th><th>{t("الفئة")}</th><th>{t("من")}</th><th>{t("إلى")}</th><th>{t("الحصص")}</th><th>{t("المبلغ")}</th><th>{t("ملاحظات")}</th><th /></tr></thead>
               <tbody>
                 {subs.map((s) => (
                   <tr key={s.id}>
-                    <td className="cell-title">{t(s.plan)}</td><td data-label={t("الفئة")}>{catLabel(s.category) ?? ""}</td><td data-label={t("من")}>{fmtDate(s.start_date)}</td><td data-label={t("إلى")}>{fmtDate(s.end_date)}</td>
+                    <td className="cell-title">{t(s.plan)}</td><td data-label={t("الفئة")}>{catLabel(s.category) ?? ""}</td><td data-label={t("من")}>{fmtDate(s.start_date)}</td><td data-label={t("إلى")}>{fmtDate(s.end_date)}</td><td data-label={t("الحصص")} className="num">{subSessions(s, sched)}</td>
                     <td data-label={t("المبلغ")}>{s.amount ? money(s.amount) : ""}</td><td data-label={t("ملاحظات")} className="muted">{s.notes}</td>
                     <td className="cell-action">
                       <button className="btn btn-ghost btn-sm" onClick={() => {
@@ -222,9 +239,19 @@ function DeleteStudent({ p, onClose }) {
   );
 }
 
-function AddSubscription({ studentId, subs, cats, category, onAdded }) {
-  // A renewal starts the day after the latest end date if that is still in the future.
-  const latestEnd = subs.reduce((m, s) => (s.end_date > m ? s.end_date : m), "");
+// "5 / 8" for a subscription; just the allowance when it cannot be counted.
+const subSessions = (s, sched) => {
+  const p = sessionProgress(s, sched);
+  return p ? `${p.used} / ${p.total}` : s.sessions_total ?? "";
+};
+
+function AddSubscription({ studentId, subs, sched, cats, category, onAdded }) {
+  // A renewal starts the day after the previous subscription really ends: its end date, or the day of
+  // its last session when the sessions run out first. If that is already past, it starts today.
+  const latestEnd = subs.reduce((m, s) => {
+    const end = sessionProgress(s, sched)?.lastDate ?? s.end_date;
+    return end > m ? end : m;
+  }, "");
   const defStart = latestEnd >= todayISO() ? addDaysISO(latestEnd, 1) : todayISO();
   const [open, setOpen] = useState(false);
   // Default amount = category monthly price x plan months. Typing an amount (e.g. a discount) stops the auto-fill.

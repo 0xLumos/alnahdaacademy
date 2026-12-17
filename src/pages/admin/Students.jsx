@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import * as api from "@api";
 import { useLoad } from "../../lib/auth";
-import { STATUS_LABEL, catName, currentSubscription, dayWord, daysLeft, errText, fmtDate, money, sessionsWord } from "../../lib/format";
+import { schedules, STATUS_LABEL, catName, currentSubscription, dayWord, daysLeft, errText, fmtDate, money, sessionsWord } from "../../lib/format";
 import { ErrorNote, Field, Loading, Modal, PageTitle, genPassword } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
@@ -13,7 +13,7 @@ const match = (f, r) => ({
   all: true,
   paid: r.active && (r.status === "active" || r.status === "soon"),
   soon: r.active && r.status === "soon",
-  expired: r.active && (r.status === "expired" || r.status === "none"),
+  expired: r.active && (r.status === "expired" || r.status === "used" || r.status === "none"),
   off: !r.active,
 }[f]);
 
@@ -23,8 +23,11 @@ export default function Students() {
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const { data, error, reload } = useLoad(async () => {
-    const [students, subs] = await Promise.all([api.listStudents(), api.allSubscriptions()]);
-    return students.map((s) => ({ ...s, ...currentSubscription(subs.filter((x) => x.student_id === s.id)) }));
+    const [students, subs, enrollments, classes] = await Promise.all([
+      api.listStudents(), api.allSubscriptions(), api.allEnrollments(), api.listClasses(),
+    ]);
+    const sched = schedules(enrollments, classes);
+    return students.map((s) => ({ ...s, ...currentSubscription(subs.filter((x) => x.student_id === s.id), sched(s)) }));
   });
 
   if (error) return <ErrorNote error={error} onRetry={reload} />;
@@ -49,7 +52,7 @@ export default function Students() {
 
       <div className="table-wrap">
         <table className="table table-stack">
-          <thead><tr><th>{t("الاسم")}</th><th>{t("اسم المستخدم")}</th><th>{t("الاشتراك")}</th><th>{t("ينتهي")}</th></tr></thead>
+          <thead><tr><th>{t("الاسم")}</th><th>{t("اسم المستخدم")}</th><th>{t("الاشتراك")}</th><th>{t("الحصص")}</th><th>{t("ينتهي")}</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id}>
@@ -60,9 +63,10 @@ export default function Students() {
                     ? <span className={`chip chip-${r.status}`}>{STATUS_LABEL[r.status]}</span>
                     : <span className="chip chip-off">{t("موقوف")}</span>}
                 </td>
+                <td data-label={t("الحصص")} className="num">{r.progress ? `${r.progress.used} / ${r.progress.total}` : ""}</td>
                 <td data-label={t("ينتهي")} className="muted">
-                  {r.sub ? fmtDate(r.sub.end_date) : t("لا يوجد")}
-                  {r.active && (r.status === "active" || r.status === "soon") && ` (${dayWord(daysLeft(r.sub.end_date))})`}
+                  {r.sub ? fmtDate(r.endsOn) : t("لا يوجد")}
+                  {r.active && (r.status === "active" || r.status === "soon") && ` (${dayWord(daysLeft(r.endsOn))})`}
                 </td>
               </tr>
             ))}
