@@ -22,6 +22,13 @@ insert into classes(title,weekday,start_time,end_time) values
 SQL
 psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/../migrations/0004_session_counting.sql" >/dev/null || { echo "MIGRATION 0004 FAILED"; exit 1; }
 psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/../migrations/0004_session_counting.sql" >/dev/null || { echo "MIGRATION 0004 RE-RUN FAILED"; exit 1; }
+# Two payments exist before 0005 so the receipt numbering backfill is exercised.
+psql -qX -v ON_ERROR_STOP=1 -d "$DB" >/dev/null <<SQL
+insert into payments(student_id,kind,amount,created_at) values
+  ('00000000-0000-0000-0000-0000000000f1','subscription',150,'2026-11-01'), ('00000000-0000-0000-0000-0000000000f1','clothing',90,'2026-11-02');
+SQL
+psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/../migrations/0005_receipts.sql" >/dev/null || { echo "MIGRATION 0005 FAILED"; exit 1; }
+psql -qX -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/../migrations/0005_receipts.sql" >/dev/null || { echo "MIGRATION 0005 RE-RUN FAILED"; exit 1; }
 
 A=00000000-0000-0000-0000-00000000000a
 S1=00000000-0000-0000-0000-0000000000b1
@@ -123,7 +130,7 @@ check "student cannot call record_subscription" "*forbidden*" "$(q $S1 "select r
 q $A "select record_subscription('$S2','mma','شهري','2026-11-01','2026-11-30',250,null)" >/dev/null
 check "record_subscription writes payment"    "250.00" "$(q $A "select amount from payments where student_id='$S2' and kind='subscription'")"
 check "subscription carries category"         "mma" "$(q $A "select category from subscriptions where student_id='$S2' and start_date='2026-11-01'")"
-check "student cannot read own payments"      "0"  "$(q $S2 'select count(*) from payments')"
+check "student reads own payments (receipts)"      "1"  "$(q $S2 'select count(*) from payments')"
 q $A "delete from subscriptions where student_id='$S2' and start_date='2026-11-01'" >/dev/null
 check "deleting subscription removes payment" "0"  "$(q $A "select count(*) from payments where student_id='$S2'")"
 check "zero or negative payment rejected"     "*violates check*" "$(q $A "insert into payments(kind,amount) values ('other',0)")"
@@ -150,6 +157,21 @@ check "student reads class group"               "mma"        "$(q $S1 "select ca
 check "student cannot change class group"       "0"          "$(q $S1 "with u as (update classes set category='kids' returning 1) select count(*) from u")"
 q $A "update classes set category='mma' where title='لياقة عامة'" >/dev/null
 check "admin sets class group"                  "mma"        "$(q $A "select category from classes where title='لياقة عامة'")"
+
+# ---- 0005: receipts ----
+L=00000000-0000-0000-0000-0000000000f1
+check "old payments numbered oldest first"      "1,2" "$(q $A "select string_agg(receipt_no::text, ',' order by created_at) from payments where student_id='$L'")"
+q $A "insert into payments(student_id,kind,amount) values ('$S1','other',40)" >/dev/null
+check "new payment gets the next number, none missing" "0" "$(q $A "select count(*) from payments where receipt_no is null")"
+check "receipt numbers are unique"              "0"   "$(q $A "select count(*) - count(distinct receipt_no) from payments")"
+check "student sees own payment"                "t"   "$(q $S1 "select count(*) >= 1 from payments where student_id='$S1'")"
+check "student sees no other rows at all"       "t"   "$(q $S1 "select count(*) = (select count(*) from payments where student_id='$S1') from payments")"
+check "student cannot add a payment"            "*row-level security*" "$(q $S1 "insert into payments(student_id,kind,amount) values ('$S1','other',1)")"
+check "student cannot edit a payment"           "0"   "$(q $S1 "with u as (update payments set amount=1 returning 1) select count(*) from u")"
+check "student cannot delete a payment"         "0"   "$(q $S1 "with d as (delete from payments returning 1) select count(*) from d")"
+check "student still cannot read expenses"      "0"   "$(q $S1 "select count(*) from expenses")"
+check "inactive student reads no payments"      "0"   "$(q $S3 "select count(*) from payments")"
+check "anon cannot read payments"               "*permission denied*" "$(q anon "select count(*) from payments")"
 
 echo "----"; echo "passed $PASS, failed $FAIL"
 dropdb "$DB"
