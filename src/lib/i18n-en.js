@@ -44,6 +44,8 @@ export const EN = {
   "فعّال": "Active", "ينتهي قريباً": "Ending soon", "يبدأ قريباً": "Starts soon", "منتهي": "Expired",
   "لا يوجد اشتراك": "No subscription", "انتهت الحصص": "Sessions used up",
   "الحصص": "Sessions",
+  "في هذه المدة {n} من {total} حصة فقط حسب الجدول. آخر حصة: {date}.": "Only {n} of {total} sessions fit in these dates on the timetable. Last session: {date}.",
+  "{total} حصة. آخر حصة مدفوعة: {date}، وبعدها ينتهي الاشتراك.": "{total} sessions. Last paid session: {date}; the subscription ends after it.",
   "باقي {n}": "{n} left",
   "{used} من {total} حصة": "{used} of {total} sessions",
   "انتهت حصصهم": "Sessions used up",

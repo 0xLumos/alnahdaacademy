@@ -11,7 +11,10 @@ import { PaymentForm } from "../../components/MoneyForms";
 import { t } from "../../lib/i18n";
 
 // Plan presets: name, length in days (end = start + days - 1), and months for the default price.
-const PLANS = [["شهري", 30, 1], ["3 أشهر", 90, 3], ["6 أشهر", 180, 6], ["سنوي", 365, 12]];
+// [name, days, months]. A month is exactly 4 weeks (28 days, both ends included), so every weekday
+// falls in it 4 times and never 5: a Saturday start ends on a Friday. One day more would let a
+// twice-a-week student reach a 9th class.
+const PLANS = [["شهري", 28, 1], ["3 أشهر", 84, 3], ["6 أشهر", 168, 6], ["سنوي", 365, 12]];
 
 export default function StudentDetail() {
   const { id } = useParams();
@@ -83,7 +86,7 @@ export default function StudentDetail() {
               <tbody>
                 {subs.map((s) => (
                   <tr key={s.id}>
-                    <td className="cell-title">{t(s.plan)}</td><td data-label={t("الفئة")}>{catLabel(s.category) ?? ""}</td><td data-label={t("من")}>{fmtDate(s.start_date)}</td><td data-label={t("إلى")}>{fmtDate(s.end_date)}</td><td data-label={t("الحصص")} className="num">{subSessions(s, sched)}</td>
+                    <td className="cell-title">{t(s.plan)}</td><td data-label={t("الفئة")}>{catLabel(s.category) ?? ""}</td><td data-label={t("من")}>{fmtDate(s.start_date)}</td><td data-label={t("إلى")}>{fmtDate(sessionProgress(s, sched)?.lastDate ?? s.end_date)}</td><td data-label={t("الحصص")} className="num">{subSessions(s, sched)}</td>
                     <td data-label={t("المبلغ")}>{s.amount ? money(s.amount) : ""}</td><td data-label={t("ملاحظات")} className="muted">{s.notes}</td>
                     <td className="cell-action">
                       <button className="btn btn-ghost btn-sm" onClick={() => {
@@ -259,7 +262,7 @@ function AddSubscription({ studentId, subs, sched, cats, category, onAdded }) {
     const c = cats.find((x) => x.key === cat); const months = PLANS.find(([n]) => n === plan)?.[2];
     return c && months ? String(c.monthly_price * months) : "";
   };
-  const [f, setF] = useState({ plan: t("شهري"), category: category ?? "", start_date: defStart, end_date: addDaysISO(defStart, 29),
+  const [f, setF] = useState({ plan: t("شهري"), category: category ?? "", start_date: defStart, end_date: addDaysISO(defStart, 27),
     amount: priceFor(category, t("شهري")), notes: "" });
   const [err, setErr] = useState("");
   const [touched, setTouched] = useState(false);
@@ -272,6 +275,14 @@ function AddSubscription({ studentId, subs, sched, cats, category, onAdded }) {
     const days = PLANS.find(([n]) => n === f.plan)?.[1];
     setF({ ...f, start_date, end_date: days ? addDaysISO(start_date, days - 1) : f.end_date });
   };
+
+  // What these dates buy: same allowance rule as the database (sessions per month x months).
+  const cat = cats.find((x) => x.key === (f.category || category));
+  const months = Math.max(1, Math.round(((new Date(f.end_date) - new Date(f.start_date)) / 86400000 + 1) / 30));
+  const plan = f.end_date >= f.start_date && cat?.sessions_per_month
+    ? sessionProgress({ start_date: f.start_date, end_date: f.end_date, category: f.category || null,
+        sessions_total: cat.sessions_per_month * months }, sched)
+    : null;
 
   async function submit(e) {
     e.preventDefault();
@@ -304,6 +315,13 @@ function AddSubscription({ studentId, subs, sched, cats, category, onAdded }) {
       </Field>
       <Field label={t("من")}><input type="date" required value={f.start_date} onChange={(e) => setStart(e.target.value)} /></Field>
       <Field label={t("إلى")}><input type="date" required value={f.end_date} onChange={(e) => setF({ ...f, end_date: e.target.value })} /></Field>
+      {plan && (
+        <div className={`note ${plan.scheduled < plan.total ? "note-warn" : "note-ok"}`} role="status">
+          {plan.scheduled < plan.total
+            ? t("في هذه المدة {n} من {total} حصة فقط حسب الجدول. آخر حصة: {date}.", { n: plan.scheduled, total: plan.total, date: fmtDate(plan.lastSession) })
+            : t("{total} حصة. آخر حصة مدفوعة: {date}، وبعدها ينتهي الاشتراك.", { total: plan.total, date: fmtDate(plan.lastSession) })}
+        </div>
+      )}
       <Field label={t("المبلغ المدفوع نقداً (₪)")} hint={t("يُسجَّل في المالية تلقائياً")}>
         <input type="number" min="0" step="0.5" inputMode="decimal" dir="ltr" value={f.amount}
           onChange={(e) => { setTouched(true); setF({ ...f, amount: e.target.value }); }} />

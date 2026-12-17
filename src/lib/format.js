@@ -60,6 +60,7 @@ export const scheduleOf = (sub, sched) => {
 // Session count of one subscription. Every scheduled class from the start date counts, attended or
 // not. Returns null when it cannot be counted (no allowance stored, or no class to count).
 // lastDate is the day of the final session when the allowance runs out before the end date.
+// scheduled is how many sessions fit between the two dates (at most total), lastSession the day of the last of them.
 export const sessionProgress = (sub, sched) => {
   const total = sub?.sessions_total;
   const classes = scheduleOf(sub, sched).sort((a, b) => a.start_time.localeCompare(b.start_time));
@@ -77,7 +78,8 @@ export const sessionProgress = (sub, sched) => {
       if (iso < today || (iso === today && h * 60 + m <= nowMin)) used++;
     }
   }
-  return { total, used, left: total - used, done: used >= total, lastDate: counted >= total ? lastDate : null };
+  return { total, used, left: total - used, done: used >= total, lastDate: counted >= total ? lastDate : null,
+    scheduled: counted, lastSession: lastDate };
 };
 
 // Returns a function giving each student's schedule (see scheduleOf).
