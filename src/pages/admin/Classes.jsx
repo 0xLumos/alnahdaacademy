@@ -2,11 +2,11 @@ import { useState } from "react";
 import * as api from "@api";
 import { confirmAction } from "../../lib/config";
 import { useLoad } from "../../lib/auth";
-import { WEEKDAYS, catName, errText, studentsWord, time12 } from "../../lib/format";
+import { WEEKDAYS, catName, gymNow, errText, studentsWord, time12 } from "../../lib/format";
 import { ErrorNote, Field, Loading, Modal, PageTitle } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
-const EMPTY = { title: "", coach_name: "", location: "", category: "", weekday: new Date().getDay(), start_time: "17:00", end_time: "18:00", active: true };
+const EMPTY = { title: "", coach_name: "", location: "", category: "", weekday: gymNow().weekday, start_time: "17:00", end_time: "18:00", active: true };
 
 export default function Classes() {
   const [editing, setEditing] = useState(null);

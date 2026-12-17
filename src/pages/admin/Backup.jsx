@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import * as api from "@api";
 import { schedules, catName,
-  EXPENSE_CATEGORY, PAYMENT_KIND, STATUS_LABEL, currentSubscription, errText, fmtDate, fmtMonth, money, monthRange, todayISO,
+  EXPENSE_CATEGORY, PAYMENT_KIND, STATUS_LABEL, currentSubscription, errText, fmtDate, fmtDateTime, fmtMonth, money, monthRange, todayISO,
 } from "../../lib/format";
 import { PageTitle } from "../../components/ui";
 import { getLang } from "../../lib/i18n";
@@ -61,7 +61,7 @@ export default function Backup() {
   }
 
   const months = [...Array(24)].map((_, i) => {
-    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
+    const d = new Date(todayISO() + "T00:00:00"); d.setDate(1); d.setMonth(d.getMonth() - i);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   });
 
@@ -131,7 +131,7 @@ function Report({ data, period }) {
       <header className="pr-head">
         <h1>{t("أكاديمية النهضة الرياضية")}</h1>
         <p>{t("تقرير مالي ونسخة احتياطية، الفترة:")} {label}</p>
-        <p>{t("تاريخ الإنشاء:")} {new Date().toLocaleString("ar")}</p>
+        <p>{t("تاريخ الإنشاء:")} {fmtDateTime(new Date().toISOString())}</p>
       </header>
 
       <h2>{t("الملخص")}</h2>

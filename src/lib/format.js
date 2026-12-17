@@ -23,14 +23,30 @@ export const time12 = (t) => {
 
 // Date formats follow the current language (Arabic, or British-style English: 30 November 2026).
 const locale = () => (isEn() ? "en-GB" : "ar");
-const fmt = (opts) => (d) => (d ? new Intl.DateTimeFormat(locale(), opts).format(new Date(d)) : "");
+// The academy's clock. Every "today", "now" and displayed time uses it, so the site shows the same
+// dates on a phone in Palestine and on a computer abroad.
+export const GYM_TZ = "Asia/Hebron";
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+// A stored date such as 2026-12-17 is a calendar day, not a moment: it is formatted as written,
+// never shifted by the device's time zone. Timestamps are shown in the academy's time.
+const fmt = (opts) => (d) => {
+  if (!d) return "";
+  const day = typeof d === "string" && DATE_ONLY.test(d);
+  return new Intl.DateTimeFormat(locale(), { ...opts, timeZone: day ? "UTC" : GYM_TZ }).format(new Date(day ? d + "T00:00:00Z" : d));
+};
+
+// Date, weekday (0 = Sunday) and minutes since midnight at the academy right now.
+export const gymNow = () => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: GYM_TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const iso = `${parts.year}-${parts.month}-${parts.day}`;
+  return { iso, weekday: new Date(iso + "T00:00:00Z").getUTCDay(), minutes: Number(parts.hour) * 60 + Number(parts.minute) };
+};
 export const fmtDate = fmt({ day: "numeric", month: "long", year: "numeric" });
 export const fmtDateTime = fmt({ day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
-export const todayISO = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+export const todayISO = () => gymNow().iso;
 export const addDaysISO = (iso, n) => {
   const d = new Date(iso + "T00:00:00");
   d.setDate(d.getDate() + n);
@@ -66,8 +82,7 @@ export const sessionProgress = (sub, sched) => {
   const classes = scheduleOf(sub, sched).sort((a, b) => a.start_time.localeCompare(b.start_time));
   if (!total || !classes.length) return null;
   const today = todayISO();
-  const now = new Date();
-  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const nowMin = gymNow().minutes;
   let used = 0, counted = 0, lastDate = null;
   for (let iso = sub.start_date; iso <= sub.end_date && counted < total; iso = addDaysISO(iso, 1)) {
     const wd = new Date(iso + "T00:00:00").getDay();
@@ -152,7 +167,7 @@ export const monthRange = (ym) => {
   const last = new Date(y, m, 0).getDate();
   return [`${ym}-01`, `${ym}-${String(last).padStart(2, "0")}`];
 };
-export const fmtMonth = (ym) => fmt({ month: "long", year: "numeric" })(ym + "-01T00:00:00");
+export const fmtMonth = (ym) => fmt({ month: "long", year: "numeric" })(ym + "-01");
 
 export const ERRORS = {
   invalid_amount: "أدخل مبلغاً أكبر من صفر.",

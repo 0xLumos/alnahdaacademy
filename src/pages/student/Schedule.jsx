@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as api from "@api";
 import { useLoad } from "../../lib/auth";
-import { WEEKDAYS, time12 } from "../../lib/format";
+import { gymNow, WEEKDAYS, time12 } from "../../lib/format";
 import { ErrorNote, Loading, PageTitle } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
@@ -15,7 +15,7 @@ export default function Schedule() {
   if (error) return <ErrorNote error={error} onRetry={reload} />;
   if (!data) return <Loading />;
 
-  const today = new Date().getDay();
+  const today = gymNow().weekday;
   const order = [...Array(7)].map((_, i) => (today + i) % 7); // week starting today
   const shown = data.classes.filter((c) => !onlyMine || data.mine.has(c.id));
 

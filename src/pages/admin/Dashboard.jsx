@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import * as api from "@api";
 import { useLoad } from "../../lib/auth";
-import { schedules, fmtDate, sessionsWord, WEEKDAYS, currentSubscription, dayWord, daysLeft, time12 } from "../../lib/format";
+import { gymNow, schedules, fmtDate, sessionsWord, WEEKDAYS, currentSubscription, dayWord, daysLeft, time12 } from "../../lib/format";
 import { ErrorNote, Loading, PageTitle } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
@@ -28,7 +28,7 @@ export default function Dashboard() {
   const uncounted = rows.filter((r) => (r.status === "active" || r.status === "soon") && !r.progress);
   const paying = rows.filter((r) => r.status === "active" || r.status === "soon").length;
   const unread = threads.filter((th) => Number(th.unread) > 0);
-  const today = new Date().getDay();
+  const today = gymNow().weekday;
   const todays = classes.filter((c) => c.active && c.weekday === today);
 
   return (

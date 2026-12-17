@@ -1,18 +1,18 @@
 import { Link } from "react-router-dom";
 import * as api from "@api";
 import { useAuth, useLoad } from "../../lib/auth";
-import { STATUS_LABEL, WEEKDAYS, currentSubscription, daysLeft, fmtDate, fmtDateTime, time12 } from "../../lib/format";
+import { STATUS_LABEL, WEEKDAYS, currentSubscription, daysLeft, gymNow, fmtDate, fmtDateTime, time12 } from "../../lib/format";
 import { ErrorNote, Loading, Ropes } from "../../components/ui";
 import { t } from "../../lib/i18n";
 
 // Next occurrence of an enrolled class from now, looking ahead one week.
 export function nextClass(classes) {
-  const now = new Date();
-  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const now = gymNow(); // the academy's day and time, not the device's
+  const nowMin = now.minutes;
   let best = null;
   for (const c of classes) {
     const [h, m] = c.start_time.split(":").map(Number);
-    let ahead = (c.weekday - now.getDay() + 7) % 7;
+    let ahead = (c.weekday - now.weekday + 7) % 7;
     if (ahead === 0 && h * 60 + m <= nowMin) ahead = 7;
     const score = ahead * 1440 + h * 60 + m;
     if (!best || score < best.score) best = { c, ahead, score };
